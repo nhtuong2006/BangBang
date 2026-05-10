@@ -2,20 +2,19 @@ import pygame
 import math
 import random
 from settings import *
-from bullet import Bullet, SniperBullet # CẬP NHẬT IMPORT
+from bullet import Bullet, SniperBullet
 
-# --- KẺ ĐỊCH THƯỜNG ---
 class EnemyTank:
     def __init__(self, x, y):
         self.x = x
         self.y = y
-        self.speed = 1.5 
-        self.size = 40
+        self.speed = 1.0     
+        self.size = 80
         self.max_hp = 30 
         self.hp = 30
         
         self.last_shot_time = pygame.time.get_ticks()
-        self.shoot_delay = 1500 
+        self.shoot_delay = 2000 
         
         self.is_avoiding = False
         self.avoid_timer = 0
@@ -23,14 +22,28 @@ class EnemyTank:
         self.is_hidden = False
         self.reveal_timer = 0
         
-        self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-        pygame.draw.rect(self.base_image, BLUE, (0, 0, self.size, self.size))
+        # --- TÍNH NĂNG MỚI: TẢI ẢNH VỆT BÁNH XE ---
+        self.last_track_pos = (self.x, self.y)
+        self.track_distance = 20
+        try:
+            raw_track = pygame.image.load('track.png').convert_alpha()
+            self.track_image = pygame.transform.scale(raw_track, (self.size, self.size))
+        except FileNotFoundError:
+            self.track_image = None
+            
+        try:
+            raw_body = pygame.image.load('enemy_body.png').convert_alpha()
+            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
+            raw_turret = pygame.image.load('enemy_turret.png').convert_alpha()
+            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size*1.2), int(self.size*0.3)))
+        except FileNotFoundError:
+            self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+            pygame.draw.rect(self.base_image, BLUE, (0, 0, self.size, self.size))
+            self.original_turret = pygame.Surface((int(self.size*1.2), 10), pygame.SRCALPHA)
+            pygame.draw.rect(self.original_turret, RED, (0, 0, int(self.size*1.2), 10))
 
-        self.turret_image = pygame.Surface((50, 10), pygame.SRCALPHA)
-        pygame.draw.rect(self.turret_image, RED, (0, 0, 50, 10))
-        self.original_turret = self.turret_image
-
-    def move_towards_player(self, player_x, player_y, walls, player_is_hidden):
+    # CẬP NHẬT: Thêm biến tracks_list vào hàm
+    def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
         current_time = pygame.time.get_ticks()
         if self.is_avoiding and current_time > self.avoid_timer:
             self.is_avoiding = False 
@@ -71,11 +84,19 @@ class EnemyTank:
             self.is_avoiding = True
             self.avoid_timer = current_time + 1000 
             self.avoid_angle = random.uniform(0, 2 * math.pi) 
+            
+        # --- CẬP NHẬT: LOGIC TẠO VỆT BÁNH XE CHO ĐỊCH ---
+        if dx != 0 or dy != 0: 
+            dist = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
+            if dist >= self.track_distance and self.track_image:
+                move_angle_rad = math.atan2(dy, dx)
+                move_angle_deg = math.degrees(move_angle_rad)
+                from effects import TrackMark
+                tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
+                self.last_track_pos = (self.x, self.y)
 
     def shoot(self, player_x, player_y, player_is_hidden):
-        if player_is_hidden:
-            return None 
-            
+        if player_is_hidden: return None 
         current_time = pygame.time.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
@@ -90,7 +111,6 @@ class EnemyTank:
         fill = (self.hp / self.max_hp) * bar_width
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        
         outline_rect = pygame.Rect(draw_x - self.size//2, draw_y - self.size//2 - 15, bar_width, bar_height)
         fill_rect = pygame.Rect(draw_x - self.size//2, draw_y - self.size//2 - 15, fill, bar_height)
         pygame.draw.rect(surface, RED, outline_rect)
@@ -114,20 +134,20 @@ class EnemyTank:
         surface.blit(rotated_turret, turret_rect)
         self.draw_health_bar(surface, offset_x, offset_y)
 
-# --- KẺ ĐỊCH BẮN TỈA ---
 class SniperEnemy(EnemyTank):
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.speed = 1.0     # Đi chậm hơn
-        self.hp = 20         # Máu ít hơn
-        self.max_hp = 20
-        self.shoot_delay = 2500 # Bắn chậm nhưng đau
-        
-        # Đổi màu thân thành màu TÍM
-        self.base_image.fill((0, 0, 0, 0))
-        pygame.draw.rect(self.base_image, (128, 0, 128), (0, 0, self.size, self.size))
+        self.size = 80
+        try:
+            raw_body = pygame.image.load('sniper_body.png').convert_alpha()
+            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
+            raw_turret = pygame.image.load('sniper_turret.png').convert_alpha()
+            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size*1.5), int(self.size*0.25)))
+        except:
+            pass
 
-    def move_towards_player(self, player_x, player_y, walls, player_is_hidden):
+    # CẬP NHẬT: Thêm biến tracks_list vào hàm
+    def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
         current_time = pygame.time.get_ticks()
         if self.is_avoiding and current_time > self.avoid_timer:
             self.is_avoiding = False 
@@ -144,7 +164,6 @@ class SniperEnemy(EnemyTank):
             dy = math.sin(self.avoid_angle) * self.speed
         else:
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            # TÍNH NĂNG BẮN TỈA: Nếu cách người chơi < 500 thì đứng im ngắm bắn
             if dist < 500 and not player_is_hidden:
                 dx = 0
                 dy = 0
@@ -176,6 +195,16 @@ class SniperEnemy(EnemyTank):
             self.avoid_timer = current_time + 1000 
             self.avoid_angle = random.uniform(0, 2 * math.pi) 
 
+        # --- CẬP NHẬT: LOGIC TẠO VỆT BÁNH XE CHO ĐỊCH BẮN TỈA ---
+        if dx != 0 or dy != 0: 
+            dist_track = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
+            if dist_track >= self.track_distance and self.track_image:
+                move_angle_rad = math.atan2(dy, dx)
+                move_angle_deg = math.degrees(move_angle_rad)
+                from effects import TrackMark
+                tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
+                self.last_track_pos = (self.x, self.y)
+
     def shoot(self, player_x, player_y, player_is_hidden):
         if player_is_hidden: return None 
         current_time = pygame.time.get_ticks()
@@ -183,24 +212,19 @@ class SniperEnemy(EnemyTank):
             self.last_shot_time = current_time
             self.reveal_timer = current_time + 1000 
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            # TRẢ VỀ ĐẠN BẮN TỈA
             return SniperBullet(self.x, self.y, angle_rad)
         return None
 
-# --- KẺ ĐỊCH CẢM TỬ ---
 class KamikazeEnemy(EnemyTank):
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.speed = 3.5  # Di chuyển cực kì nhanh
-        self.hp = 40      # Trâu hơn một chút
-        self.max_hp = 40
-        
-        # Đổi màu thân thành màu CAM
-        self.base_image.fill((0, 0, 0, 0))
-        pygame.draw.rect(self.base_image, (255, 140, 0), (0, 0, self.size, self.size))
-        
-        # Xóa nòng súng vì không biết bắn
-        self.original_turret = pygame.Surface((0, 0), pygame.SRCALPHA)
+        self.size = 80 
+        try:
+            raw_body = pygame.image.load('kamikaze_body.png').convert_alpha()
+            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
+        except:
+            pass
+        self.original_turret = pygame.Surface((0,0), pygame.SRCALPHA) 
 
     def shoot(self, player_x, player_y, player_is_hidden):
-        return None # Không bao giờ bắn đạn
+        return None

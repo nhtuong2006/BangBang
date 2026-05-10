@@ -11,6 +11,7 @@ FPS = 60
 # Định nghĩa màu sắc (RGB)
 BG_COLOR = (200, 220, 255)
 BLACK = (0, 0, 0)
+WHITE = (255, 255, 255) # --- ĐÂY CHÍNH LÀ DÒNG CHÚNG TA VỪA THÊM ---
 GREEN = (34, 139, 34)
 RED = (255, 0, 0)
 YELLOW = (255, 255, 0)

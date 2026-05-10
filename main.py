@@ -4,24 +4,41 @@ import random
 import math
 from settings import *
 from tank import Tank
-from enemy import EnemyTank, SniperEnemy, KamikazeEnemy # CẬP NHẬT IMPORT
+from enemy import EnemyTank, SniperEnemy, KamikazeEnemy
 from wall import Wall
-from bullet import Bullet, HomingBullet, SniperBullet   # CẬP NHẬT IMPORT
+from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
-from bush import Bush 
+from bush import Bush
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Game Bắn Tank 2D - Đa dạng Kẻ Địch")
+pygame.display.set_caption("Game Bắn Tank 2D - Menu & Luồng Game")
 clock = pygame.time.Clock()
 
 font = pygame.font.SysFont('tahoma', 36)
 large_font = pygame.font.SysFont('tahoma', 80, bold=True)
-small_font = pygame.font.SysFont('tahoma', 24) 
+small_font = pygame.font.SysFont('tahoma', 24)
 tiny_font = pygame.font.SysFont('tahoma', 14, bold=True)
+title_font = pygame.font.SysFont('tahoma', 100, bold=True) # Font siêu to cho tên game
 
+# ==========================================
+# CẬP NHẬT MỚI: TẢI 8 FRAMES ẢNH NỔ TUNG
+# ==========================================
+explosion_frames = []
+try:
+    for i in range(1, 9): # Giả sử tên file là explosion1.png -> explosion8.png
+        img = pygame.image.load(f'explosion{i}.png').convert_alpha()
+        # Ép kích thước hiệu ứng nổ to hơn xe tank một chút cho "đã"
+        scaled_img = pygame.transform.scale(img, (100, 100)) # Giả sử size tank hiện tại khoảng 60-80
+        explosion_frames.append(scaled_img)
+    print("Nạp 8 ảnh hiệu ứng nổ thành công.")
+except FileNotFoundError:
+    print("Cảnh báo: Không tìm thấy 8 ảnh nổ (explosion1.png...explosion8.png). Hiệu ứng sẽ bị bỏ qua.")
+    explosion_frames = None # Nếu lỗi, đặt là None để tránh lỗi code sau này
+
+# --- BIẾN TOÀN CỤC ---
 score = 0
-game_state = "PLAYING"
+game_state = "START_MENU" # CẬP NHẬT: Mới bật game sẽ ở màn hình chờ
 TOTAL_ENEMIES = 50
 enemies_spawned = 0
 enemies_killed = 0
@@ -48,26 +65,53 @@ player_bullets = []
 enemy_bullets = []
 enemies = []
 items = []
-
+explosions = []
+tracks = []
+# CẬP NHẬT: Hàm Reset Game chuyên nghiệp
+def reset_game():
+    global score, enemies_spawned, enemies_killed, player, player_bullets, enemy_bullets, enemies, items
+    score = 0
+    enemies_spawned = 0
+    enemies_killed = 0
+    player = Tank(1000, 1000)
+    player_bullets.clear()
+    enemy_bullets.clear()
+    enemies.clear()
+    items.clear()
+    explosions.clear()
+    tracks.clear()
 running = True
 while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
-        
-        if game_state == "PLAYING":
+
+        # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
+        if game_state == "START_MENU":
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_RETURN: # Nhấn ENTER để vào chơi
+                    reset_game()
+                    game_state = "PLAYING"
+                elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
+                    running = False
+
+        # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
+        elif game_state == "PLAYING":
             if event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1: 
-                    player_bullets.append(player.shoot())
-                elif event.button == 3: 
+                if event.button == 1:
+                    new_bullet = player.shoot()
+                    if new_bullet: player_bullets.append(new_bullet)
+                elif event.button == 3:
                     h_bullet = player.shoot_homing()
-                    if h_bullet:
-                        player_bullets.append(h_bullet)
+                    if h_bullet: player_bullets.append(h_bullet)
+
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
                     spread_bullets = player.shoot_spread()
-                    if spread_bullets:
-                        player_bullets.extend(spread_bullets)
+                    if spread_bullets: player_bullets.extend(spread_bullets)
+                elif event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
+                    game_state = "PAUSED"
+
             elif event.type == SPAWN_ENEMY_EVENT:
                 if enemies_spawned < TOTAL_ENEMIES and len(enemies) < 8:
                     valid_position = False
@@ -79,48 +123,55 @@ while running:
                         for wall in walls:
                             if test_rect.colliderect(wall.rect):
                                 collision = True
-                                break 
+                                break
                         if not collision:
-                            valid_position = True 
-                    
-                    # --- CHỌN NGẪU NHIÊN LOẠI KẺ ĐỊCH ---
-                    # Tỷ lệ: 60% Tank Thường, 20% Bắn tỉa, 20% Cảm tử
+                            valid_position = True
+
                     enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
                     selected_enemy_class = random.choice(enemy_types)
                     enemies.append(selected_enemy_class(random_x, random_y))
-                    
                     enemies_spawned += 1
 
+        # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
+        elif game_state == "PAUSED":
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE or event.key == pygame.K_c:
+                    game_state = "PLAYING" # Trở lại chơi
+                elif event.key == pygame.K_q:
+                    game_state = "START_MENU" # Thoát ra Menu chính
+
+        # 4. XỬ LÝ SỰ KIỆN: KHI GAME OVER HOẶC CHIẾN THẮNG
         elif game_state in ["GAME_OVER", "VICTORY"]:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
-                    running = False 
+                    game_state = "START_MENU" # Đổi lại thành ra Menu chính thay vì thoát hẳn
                 elif event.key == pygame.K_r:
+                    reset_game()
                     game_state = "PLAYING"
-                    score = 0
-                    enemies_spawned = 0
-                    enemies_killed = 0
-                    player = Tank(1000, 1000) 
-                    player_bullets.clear()    
-                    enemy_bullets.clear()     
-                    enemies.clear()
-                    items.clear()           
 
+    # ==========================================
+    # LOGIC MÁY TÍNH (Chỉ cập nhật tọa độ khi đang PLAYING)
+    # ==========================================
     if game_state == "PLAYING":
         keys = pygame.key.get_pressed()
-        player.move(keys, walls)
-        
+        player.move(keys, walls, tracks)
+
+        for track in tracks[:]:
+            track.update()
+            if track.is_finished:
+                tracks.remove(track)
+
         current_time = pygame.time.get_ticks()
-        
+
         player_rect = pygame.Rect(player.x - player.size//2, player.y - player.size//2, player.size, player.size)
         player.is_hidden = False
         for bush in bushes:
             if player_rect.colliderect(bush.rect):
                 player.is_hidden = True
                 break
-                
+
         is_actually_hidden = player.is_hidden and (current_time > player.reveal_timer)
-        
+
         for enemy in enemies[:]:
             enemy_rect = pygame.Rect(enemy.x - enemy.size//2, enemy.y - enemy.size//2, enemy.size, enemy.size)
             enemy.is_hidden = False
@@ -128,23 +179,21 @@ while running:
                 if enemy_rect.colliderect(bush.rect):
                     enemy.is_hidden = True
                     break
-            
-            enemy.move_towards_player(player.x, player.y, walls, is_actually_hidden)
+
+            enemy.move_towards_player(player.x, player.y, walls, is_actually_hidden, tracks)
             new_bullet = enemy.shoot(player.x, player.y, is_actually_hidden)
             if new_bullet:
                 enemy_bullets.append(new_bullet)
 
-            # --- TÍNH NĂNG MỚI: XỬ LÝ KAMIKAZE PHÁT NỔ KHI CHẠM ---
             if isinstance(enemy, KamikazeEnemy):
                 dist_to_player = math.hypot(player.x - enemy.x, player.y - enemy.y)
                 if dist_to_player < (player.size // 2) + (enemy.size // 2):
-                    # Nếu xe bạn không có vòng sáng bất tử thì sẽ ăn 30 sát thương
                     if not player.is_invincible:
                         player.hp -= 30
                         if player.hp <= 0:
                             player.hp = 0
                             game_state = "GAME_OVER"
-                    
+
                     enemies.remove(enemy)
                     score += 10
                     enemies_killed += 1
@@ -153,28 +202,31 @@ while running:
 
         for bullet in player_bullets[:]:
             if isinstance(bullet, HomingBullet):
-                bullet.move_homing(enemies) 
+                bullet.move_homing(enemies)
             else:
-                bullet.move() 
-                
-            hit_something = False 
+                bullet.move()
+
+            hit_something = False
             for enemy in enemies[:]:
                 distance = math.hypot(bullet.x - enemy.x, bullet.y - enemy.y)
                 if distance < (enemy.size // 2) + bullet.radius:
-                    enemy.hp -= 15 
+                    enemy.hp -= 15
                     hit_something = True
                     if enemy.hp <= 0:
+                        if explosion_frames: # Chỉ tạo nếu load ảnh thành công
+                            from effects import Explosion # Import tại chỗ để tránh lỗi import vòng
+                            explosions.append(Explosion(enemy.x, enemy.y, explosion_frames))
                         if random.random() < 0.3:
                             item_type = random.choice(["HP", "MP", "STAR"])
                             items.append(Item(enemy.x, enemy.y, item_type))
-                        enemies.remove(enemy) 
+                        enemies.remove(enemy)
                         score += 10
                         enemies_killed += 1
                         if enemies_killed >= TOTAL_ENEMIES:
                             game_state = "VICTORY"
-                    break 
-                    
-            if not hit_something: 
+                    break
+
+            if not hit_something:
                 bullet_rect = pygame.Rect(bullet.x - bullet.radius, bullet.y - bullet.radius, bullet.radius * 2, bullet.radius * 2)
                 for wall in walls:
                     if bullet_rect.colliderect(wall.rect):
@@ -183,7 +235,7 @@ while running:
 
             if hit_something or (bullet.x < 0 or bullet.x > MAP_WIDTH or bullet.y < 0 or bullet.y > MAP_HEIGHT):
                 player_bullets.remove(bullet)
-            
+
         for item in items[:]:
             if current_time - item.spawn_time > item.lifespan:
                 items.remove(item)
@@ -191,33 +243,41 @@ while running:
                 item_rect = pygame.Rect(item.x - item.size//2, item.y - item.size//2, item.size, item.size)
                 if player_rect.colliderect(item_rect):
                     if item.item_type == "HP":
-                        player.hp = min(player.max_hp, player.hp + 50) 
+                        player.hp = min(player.max_hp, player.hp + 50)
                     elif item.item_type == "MP":
-                        player.mp = min(player.max_mp, player.mp + 50) 
+                        player.mp = min(player.max_mp, player.mp + 50)
                     elif item.item_type == "STAR":
                         player.is_invincible = True
                         player.invincible_start_time = current_time
-                    items.remove(item) 
+                    items.remove(item)
+
+        # --- CẬP NHẬT LOGIC HIỆU ỨNG NỔ (EXPLOSIONS) ---
+        for explosion in explosions[:]:
+            explosion.update() # Cho nổ chạy theo thời gian
+            if explosion.is_finished: # Nếu đã nổ xong 8 frame
+                explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
         for bullet in enemy_bullets[:]:
             bullet.move()
-            hit_something = False 
-            
+            hit_something = False
+
             distance = math.hypot(bullet.x - player.x, bullet.y - player.y)
             if distance < (player.size // 2) + bullet.radius:
                 hit_something = True
-                if not player.is_shielded and not player.is_invincible: 
-                    # --- TÍNH NĂNG MỚI: TÍNH SÁT THƯƠNG THEO LOẠI ĐẠN ---
+                if not player.is_shielded and not player.is_invincible:
                     if isinstance(bullet, SniperBullet):
-                        player.hp -= 20 # Bắn tỉa cực rát
+                        player.hp -= 20
                     else:
-                        player.hp -= 10 # Đạn thường
-                        
+                        player.hp -= 10
+
                     if player.hp <= 0:
                         player.hp = 0
-                        game_state = "GAME_OVER" 
-                    
-            if not hit_something: 
+                        if explosion_frames:
+                            from effects import Explosion
+                            explosions.append(Explosion(player.x, player.y, explosion_frames))
+                        game_state = "GAME_OVER"
+
+            if not hit_something:
                 bullet_rect = pygame.Rect(bullet.x - bullet.radius, bullet.y - bullet.radius, bullet.radius * 2, bullet.radius * 2)
                 for wall in walls:
                     if bullet_rect.colliderect(wall.rect):
@@ -227,96 +287,131 @@ while running:
             if hit_something or (bullet.x < 0 or bullet.x > MAP_WIDTH or bullet.y < 0 or bullet.y > MAP_HEIGHT):
                 enemy_bullets.remove(bullet)
 
-    camera_x = player.x - WIDTH // 2
-    camera_y = player.y - HEIGHT // 2
-    camera_x = max(0, min(camera_x, MAP_WIDTH - WIDTH))
-    camera_y = max(0, min(camera_y, MAP_HEIGHT - HEIGHT))
+    # ==========================================
+    # XUẤT HÌNH ẢNH (DRAWING)
+    # ==========================================
 
-    screen.fill(BG_COLOR)
-    
-    for wall in walls:
-        wall.draw(screen, camera_x, camera_y)
-        
-    for bush in bushes: 
-        bush.draw(screen, camera_x, camera_y)
+    if game_state == "START_MENU":
+        # Vẽ màn hình Menu chính
+        screen.fill((30, 40, 50)) # Nền màu xanh đen mờ ảo
+        title_text = title_font.render("BANG BANG 2D", True, YELLOW)
+        title_rect = title_text.get_rect(center=(WIDTH // 2, HEIGHT // 3))
+        screen.blit(title_text, title_rect)
 
-    for item in items:
-        item.draw(screen, camera_x, camera_y)
+        start_text = font.render("Nhấn [ENTER] để Bắt đầu", True, WHITE)
+        start_rect = start_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
+        screen.blit(start_text, start_rect)
 
-    for enemy in enemies:
-        enemy.draw(screen, player.x, player.y, camera_x, camera_y)
-        
-    if player.hp > 0:
-        player.draw(screen, camera_x, camera_y) 
-    
-    for bullet in player_bullets:
-        bullet.draw(screen, camera_x, camera_y)
-    for bullet in enemy_bullets:
-        bullet.draw(screen, camera_x, camera_y)
+        quit_text = small_font.render("Nhấn [ESC] hoặc [Q] để Thoát", True, GRAY)
+        quit_rect = quit_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 100))
+        screen.blit(quit_text, quit_rect)
 
-    score_text = font.render(f"Điểm: {score}", True, BLACK)
-    screen.blit(score_text, (10, 10))
-    enemies_left = TOTAL_ENEMIES - enemies_killed
-    enemy_text = font.render(f"Địch còn: {enemies_left}", True, RED)
-    screen.blit(enemy_text, (WIDTH - 200, 10)) 
+    else:
+        # Nếu đang ở các trạng thái khác (PLAYING, PAUSED, GAME_OVER), vẽ thế giới game làm nền
+        camera_x = player.x - WIDTH // 2
+        camera_y = player.y - HEIGHT // 2
+        camera_x = max(0, min(camera_x, MAP_WIDTH - WIDTH))
+        camera_y = max(0, min(camera_y, MAP_HEIGHT - HEIGHT))
 
-    if game_state == "PLAYING" and player.hp > 0:
-        current_time = pygame.time.get_ticks()
-        skills_ui = [
-            {"name": "LƯỚT", "key": "SPACE", "last_time": player.last_dash_time, "cooldown": player.dash_cooldown, "color": YELLOW},
-            {"name": "KHIÊN", "key": "E", "last_time": player.last_shield_time, "cooldown": player.shield_cooldown, "color": (255, 255, 255)}, 
-            {"name": "CHÙM", "key": "Q", "last_time": player.last_spread_time, "cooldown": player.spread_cooldown, "color": (255, 165, 0)}, 
-            {"name": "ĐUỔI", "key": "CH.PHẢI", "last_time": player.last_homing_time, "cooldown": player.homing_cooldown, "color": (255, 0, 255)} 
-        ]
-        
-        skill_box_size = 60
-        gap = 15
-        total_width = (4 * skill_box_size) + (3 * gap)
-        start_x = (WIDTH - total_width) // 2 
-        start_y = HEIGHT - skill_box_size - 20 
-        
-        for i, skill in enumerate(skills_ui):
-            box_x = start_x + i * (skill_box_size + gap)
-            box_rect = pygame.Rect(box_x, start_y, skill_box_size, skill_box_size)
-            pygame.draw.rect(screen, (50, 50, 50), box_rect)
-            pygame.draw.rect(screen, skill["color"], box_rect, 2) 
+        screen.fill(BG_COLOR)
 
-            key_text = tiny_font.render(skill["key"], True, (200, 200, 200))
-            screen.blit(key_text, (box_x + 5, start_y + 5))
-            name_text = tiny_font.render(skill["name"], True, skill["color"])
-            screen.blit(name_text, (box_x + 5, start_y + 40))
-
-            time_passed = current_time - skill["last_time"]
-            if time_passed < skill["cooldown"]:
-                remaining_time = skill["cooldown"] - time_passed
-                ratio = remaining_time / skill["cooldown"]
-                overlay_height = int(skill_box_size * ratio)
-                overlay = pygame.Surface((skill_box_size, overlay_height))
-                overlay.set_alpha(180)
-                overlay.fill((0, 0, 0))
-                screen.blit(overlay, (box_x, start_y + skill_box_size - overlay_height))
-                seconds_left = f"{remaining_time / 1000:.1f}"
-                cd_text = font.render(seconds_left, True, RED)
-                cd_rect = cd_text.get_rect(center=box_rect.center)
-                screen.blit(cd_text, cd_rect)
-
-    if game_state in ["GAME_OVER", "VICTORY"]:
-        overlay = pygame.Surface((WIDTH, HEIGHT))
-        overlay.set_alpha(150)
-        overlay.fill(BLACK)
-        screen.blit(overlay, (0, 0))
-        
-        if game_state == "GAME_OVER":
-            main_text = large_font.render("GAME OVER", True, RED)
-        else:
-            main_text = large_font.render("CHIẾN THẮNG!", True, YELLOW)
+        for track in tracks: 
+            track.draw(screen, camera_x, camera_y)
+        for wall in walls: wall.draw(screen, camera_x, camera_y)
+        for bush in bushes: bush.draw(screen, camera_x, camera_y)
+        for item in items: item.draw(screen, camera_x, camera_y)
+        for enemy in enemies: enemy.draw(screen, player.x, player.y, camera_x, camera_y)
             
-        main_rect = main_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 50))
-        screen.blit(main_text, main_rect)
+        if player.hp > 0: player.draw(screen, camera_x, camera_y)
         
-        instruction_text = small_font.render("Nhấn [R] để Chơi lại  |  Nhấn [Q] để Thoát", True, (255, 255, 255))
-        instruction_rect = instruction_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-        screen.blit(instruction_text, instruction_rect)
+        for bullet in player_bullets: bullet.draw(screen, camera_x, camera_y)
+        for bullet in enemy_bullets: bullet.draw(screen, camera_x, camera_y)
+        for explosion in explosions:
+            explosion.draw(screen, camera_x, camera_y)
+
+        # Vẽ điểm và số địch (chỉ hiện khi PLAYING hoặc PAUSED)
+        if game_state in ["PLAYING", "PAUSED"]:
+            score_text = font.render(f"Điểm: {score}", True, BLACK)
+            screen.blit(score_text, (10, 10))
+            enemies_left = TOTAL_ENEMIES - enemies_killed
+            enemy_text = font.render(f"Địch còn: {enemies_left}", True, RED)
+            screen.blit(enemy_text, (WIDTH - 200, 10))
+
+        # Vẽ thanh kỹ năng (chỉ hiện khi đang sống)
+        if game_state in ["PLAYING", "PAUSED"] and player.hp > 0:
+            current_time = pygame.time.get_ticks()
+            skills_ui = [
+                {"name": "LƯỚT", "key": "SPACE", "last_time": player.last_dash_time, "cooldown": player.dash_cooldown, "color": YELLOW},
+                {"name": "KHIÊN", "key": "E", "last_time": player.last_shield_time, "cooldown": player.shield_cooldown, "color": (255, 255, 255)},
+                {"name": "CHÙM", "key": "Q", "last_time": player.last_spread_time, "cooldown": player.spread_cooldown, "color": (255, 165, 0)},
+                {"name": "ĐUỔI", "key": "CH.PHẢI", "last_time": player.last_homing_time, "cooldown": player.homing_cooldown, "color": (255, 0, 255)}
+            ]
+
+            skill_box_size = 60
+            gap = 15
+            total_width = (4 * skill_box_size) + (3 * gap)
+            start_x = (WIDTH - total_width) // 2
+            start_y = HEIGHT - skill_box_size - 20
+
+            for i, skill in enumerate(skills_ui):
+                box_x = start_x + i * (skill_box_size + gap)
+                box_rect = pygame.Rect(box_x, start_y, skill_box_size, skill_box_size)
+                pygame.draw.rect(screen, (50, 50, 50), box_rect)
+                pygame.draw.rect(screen, skill["color"], box_rect, 2)
+
+                key_text = tiny_font.render(skill["key"], True, (200, 200, 200))
+                screen.blit(key_text, (box_x + 5, start_y + 5))
+                name_text = tiny_font.render(skill["name"], True, skill["color"])
+                screen.blit(name_text, (box_x + 5, start_y + 40))
+
+                time_passed = current_time - skill["last_time"]
+                if time_passed < skill["cooldown"]:
+                    remaining_time = skill["cooldown"] - time_passed
+                    ratio = remaining_time / skill["cooldown"]
+                    overlay_height = int(skill_box_size * ratio)
+                    overlay = pygame.Surface((skill_box_size, overlay_height))
+                    overlay.set_alpha(180)
+                    overlay.fill((0, 0, 0))
+                    screen.blit(overlay, (box_x, start_y + skill_box_size - overlay_height))
+                    seconds_left = f"{remaining_time / 1000:.1f}"
+                    cd_text = font.render(seconds_left, True, RED)
+                    cd_rect = cd_text.get_rect(center=box_rect.center)
+                    screen.blit(cd_text, cd_rect)
+
+        # ==========================================
+        # VẼ LỚP PHỦ MENU CHỒNG LÊN TRÊN CÙNG
+        # ==========================================
+        if game_state == "PAUSED":
+            overlay = pygame.Surface((WIDTH, HEIGHT))
+            overlay.set_alpha(150)
+            overlay.fill(BLACK)
+            screen.blit(overlay, (0, 0))
+
+            pause_text = large_font.render("TẠM DỪNG", True, WHITE)
+            pause_rect = pause_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 50))
+            screen.blit(pause_text, pause_rect)
+
+            instruction_text = small_font.render("Nhấn [ESC] để Tiếp tục  |  Nhấn [Q] về Menu", True, (255, 255, 255))
+            instruction_rect = instruction_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
+            screen.blit(instruction_text, instruction_rect)
+
+        elif game_state in ["GAME_OVER", "VICTORY"]:
+            overlay = pygame.Surface((WIDTH, HEIGHT))
+            overlay.set_alpha(150)
+            overlay.fill(BLACK)
+            screen.blit(overlay, (0, 0))
+
+            if game_state == "GAME_OVER":
+                main_text = large_font.render("GAME OVER", True, RED)
+            else:
+                main_text = large_font.render("CHIẾN THẮNG!", True, YELLOW)
+
+            main_rect = main_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 50))
+            screen.blit(main_text, main_rect)
+
+            instruction_text = small_font.render("Nhấn [R] để Chơi lại  |  Nhấn [Q] về Menu", True, (255, 255, 255))
+            instruction_rect = instruction_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
+            screen.blit(instruction_text, instruction_rect)
 
     pygame.display.flip()
     clock.tick(FPS)

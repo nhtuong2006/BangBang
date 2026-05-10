@@ -7,9 +7,9 @@ class Tank:
     def __init__(self, x, y):
         self.x = x
         self.y = y
-        self.base_speed = 3
+        self.base_speed = 2
         self.speed = self.base_speed
-        self.size = 40
+        self.size = 80
         self.angle_rad = 0
         
         self.max_hp = 100
@@ -21,9 +21,8 @@ class Tank:
         self.invincible_duration = 5000 
         self.invincible_start_time = 0
         
-        # --- TÍNH NĂNG MỚI: Tàng hình ---
         self.is_hidden = False
-        self.reveal_timer = 0 # Bộ đếm thời gian bị lộ vị trí do bắn súng
+        self.reveal_timer = 0 
         
         self.is_dashing = False
         self.dash_duration = 300
@@ -46,11 +45,37 @@ class Tank:
         self.homing_cooldown = 1000  
         self.homing_cost = 15        
         self.last_homing_time = -self.homing_cooldown
+
+        self.normal_shoot_cooldown = 300 
+        self.last_normal_shoot_time = 0
         
-        self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-        self.turret_image = pygame.Surface((50, 10), pygame.SRCALPHA)
-        pygame.draw.rect(self.turret_image, RED, (0, 0, 50, 10))
-        self.original_turret = self.turret_image
+        self.using_sprites = False
+        try:
+            raw_body = pygame.image.load('player_body.png').convert_alpha()
+            # Thân xe tự động co giãn theo self.size
+            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
+            
+            raw_turret = pygame.image.load('player_turret.png').convert_alpha()
+            # Nòng súng cũng nên co giãn tỷ lệ theo self.size
+            # Ví dụ: Dài = size * 1.25, Rộng = size * 0.35
+            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size * 1.25), int(self.size * 0.35))) 
+            self.using_sprites = True
+        except FileNotFoundError:
+            self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+            self.turret_image = pygame.Surface((int(self.size * 1.25), int(self.size * 0.25)), pygame.SRCALPHA)
+            pygame.draw.rect(self.turret_image, RED, (0, 0, int(self.size * 1.25), int(self.size * 0.25)))
+            self.original_turret = self.turret_image
+            print("Không tìm thấy ảnh, dùng hình vẽ tạm.")
+        # --- TÍNH NĂNG MỚI: VỆT BÁNH XE ---
+        self.last_track_pos = (self.x, self.y)
+        self.track_distance = 20 # Cứ đi được 20 pixel thì in 1 vệt bánh xe
+        
+        try:
+            raw_track = pygame.image.load('track.png').convert_alpha()
+            # Kích thước vệt bánh bằng với kích thước xe
+            self.track_image = pygame.transform.scale(raw_track, (self.size, self.size))
+        except FileNotFoundError:
+            self.track_image = None
 
     def update_skills(self, keys):
         current_time = pygame.time.get_ticks()
@@ -83,7 +108,7 @@ class Tank:
         if self.is_shielded and (current_time - self.shield_start_time >= self.shield_duration):
             self.is_shielded = False
 
-    def move(self, keys, walls):
+    def move(self, keys, walls, tracks_list):
         self.update_skills(keys)
         dx = 0
         dy = 0
@@ -109,6 +134,18 @@ class Tank:
             if rect_y.colliderect(wall.rect):
                 self.y -= dy
                 break
+        if dx != 0 or dy != 0: # Nếu xe có di chuyển
+            # Tính quãng đường từ lần in vệt bánh trước đó
+            dist = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
+            if dist >= self.track_distance and self.track_image:
+                # Tính góc di chuyển để in vệt bánh xe cho đúng hướng
+                move_angle_rad = math.atan2(dy, dx)
+                move_angle_deg = math.degrees(move_angle_rad)
+                
+                # Tạo vệt bánh và lưu lại tọa độ mới
+                from effects import TrackMark
+                tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
+                self.last_track_pos = (self.x, self.y)
 
     def draw_status_bars(self, surface, offset_x, offset_y):
         bar_width = self.size
@@ -133,22 +170,22 @@ class Tank:
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        current_color = GREEN
-        if self.is_dashing:
-            current_color = YELLOW 
-            
-        self.base_image.fill((0, 0, 0, 0)) 
-        pygame.draw.rect(self.base_image, current_color, (0, 0, self.size, self.size))
-        pygame.draw.rect(self.base_image, BLACK, (0, 0, self.size, 5))
+        
+        if not self.using_sprites:
+            current_color = GREEN
+            if self.is_dashing:
+                current_color = YELLOW 
+            self.base_image.fill((0, 0, 0, 0)) 
+            pygame.draw.rect(self.base_image, current_color, (0, 0, self.size, self.size))
+            pygame.draw.rect(self.base_image, BLACK, (0, 0, self.size, 5))
 
-        # --- CẬP NHẬT: Hiệu ứng làm mờ khi tàng hình ---
         current_time = pygame.time.get_ticks()
         is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
 
         if is_actually_hidden:
-            self.base_image.set_alpha(100) # Đặt độ mờ = 100/255
+            self.base_image.set_alpha(100)
         else:
-            self.base_image.set_alpha(255) # Hiện rõ hoàn toàn
+            self.base_image.set_alpha(255)
 
         base_rect = self.base_image.get_rect(center=(draw_x, draw_y))
         surface.blit(self.base_image, base_rect)
@@ -164,7 +201,6 @@ class Tank:
         
         rotated_turret = pygame.transform.rotate(self.original_turret, -angle_deg)
         
-        # Nòng súng cũng phải bị mờ theo thân xe
         if is_actually_hidden:
             rotated_turret.set_alpha(100)
         else:
@@ -175,15 +211,19 @@ class Tank:
         self.draw_status_bars(surface, offset_x, offset_y)
         
     def shoot(self):
-        self.reveal_timer = pygame.time.get_ticks() + 1000 # CẬP NHẬT: Lộ diện 1 giây
-        return Bullet(self.x, self.y, self.angle_rad)
+        current_time = pygame.time.get_ticks()
+        if current_time - self.last_normal_shoot_time >= self.normal_shoot_cooldown:
+            self.last_normal_shoot_time = current_time
+            self.reveal_timer = current_time + 1000 
+            return Bullet(self.x, self.y, self.angle_rad)
+        return None
 
     def shoot_spread(self):
         current_time = pygame.time.get_ticks()
         if self.mp >= self.spread_cost and (current_time - self.last_spread_time >= self.spread_cooldown):
             self.mp -= self.spread_cost
             self.last_spread_time = current_time
-            self.reveal_timer = current_time + 1000 # CẬP NHẬT: Lộ diện 1 giây
+            self.reveal_timer = current_time + 1000 
             spread_angle = math.radians(15)
             return [
                 Bullet(self.x, self.y, self.angle_rad),
@@ -197,6 +237,6 @@ class Tank:
         if self.mp >= self.homing_cost and (current_time - self.last_homing_time >= self.homing_cooldown):
             self.mp -= self.homing_cost
             self.last_homing_time = current_time
-            self.reveal_timer = current_time + 1000 # CẬP NHẬT: Lộ diện 1 giây
+            self.reveal_timer = current_time + 1000 
             return HomingBullet(self.x, self.y, self.angle_rad)
         return None
