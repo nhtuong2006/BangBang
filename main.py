@@ -9,6 +9,7 @@ from wall import Wall
 from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
+import random
 
 pygame.init()
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -36,6 +37,20 @@ except FileNotFoundError:
     print("Cảnh báo: Không tìm thấy 8 ảnh nổ (explosion1.png...explosion8.png). Hiệu ứng sẽ bị bỏ qua.")
     explosion_frames = None # Nếu lỗi, đặt là None để tránh lỗi code sau này
 
+# ==========================================
+# CẬP NHẬT: TẢI ẢNH MẶT ĐẤT
+# ==========================================
+using_bg_sprite = False
+try:
+    # Dùng convert() thay vì convert_alpha() cho ảnh nền để tối ưu FPS vì nó không có nền trong suốt
+    ground_tile = pygame.image.load('ground_tile.png').convert() 
+    bg_tile_w = ground_tile.get_width()
+    bg_tile_h = ground_tile.get_height()
+    using_bg_sprite = True
+    print("Nạp ảnh lót nền thành công.")
+except FileNotFoundError:
+    print("Cảnh báo: Không tìm thấy ảnh ground_tile.png. Sẽ dùng nền màu xám kẻ ô.")
+
 # --- BIẾN TOÀN CỤC ---
 score = 0
 game_state = "START_MENU" # CẬP NHẬT: Mới bật game sẽ ở màn hình chờ
@@ -47,17 +62,23 @@ SPAWN_ENEMY_EVENT = pygame.USEREVENT + 1
 pygame.time.set_timer(SPAWN_ENEMY_EVENT, 2000)
 
 walls = [
-    Wall(1000, 800, 400, 40), Wall(1180, 600, 40, 400), Wall(200, 200, 400, 40),
-    Wall(200, 200, 40, 300), Wall(400, 500, 200, 40), Wall(1800, 200, 400, 40),
-    Wall(2160, 200, 40, 300), Wall(1600, 400, 40, 200), Wall(200, 1200, 40, 400),
-    Wall(200, 1600, 400, 40), Wall(600, 1300, 300, 40), Wall(2000, 1200, 40, 400),
-    Wall(1800, 1600, 400, 40), Wall(1500, 1400, 40, 200), Wall(800, 300, 200, 40),
-    Wall(1400, 600, 40, 200), Wall(800, 1100, 40, 200), Wall(1400, 1000, 300, 40),
+    Wall(1000, 800, 400, 80), Wall(1180, 600, 80, 400), Wall(200, 200, 400, 80),
+    Wall(200, 200, 80, 300), Wall(400, 500, 200, 80), Wall(1800, 200, 400, 80),
+    Wall(2160, 200, 80, 300), Wall(1600, 400, 80, 200), Wall(200, 1200, 80, 400),
+    Wall(200, 1600, 400, 80), Wall(600, 1300, 300, 80), Wall(2000, 1200, 80, 400),
+    Wall(1800, 1600, 400, 80), Wall(1500, 1400, 80, 200), Wall(800, 300, 200, 80),
+    Wall(1400, 600, 80, 200), Wall(800, 1100, 80, 200), Wall(1400, 1000, 300, 80),
 ]
 
+# --- CẬP NHẬT: TRỒNG CỎ NGẪU NHIÊN 3 LOẠI ---
+bush_images = ['bush1.png', 'bush2.png', 'bush3.png']
+
 bushes = [
-    Bush(400, 300, 300, 200), Bush(1600, 800, 250, 250), Bush(800, 1400, 400, 200),
-    Bush(1800, 400, 200, 300), Bush(1000, 300, 250, 150)
+    Bush(400, 300, 256, 256, random.choice(bush_images)),
+    Bush(1600, 800, 256, 256, random.choice(bush_images)),
+    Bush(800, 1400, 256, 256, random.choice(bush_images)),
+    Bush(1800, 400, 200, 200, random.choice(bush_images)),
+    Bush(1000, 300, 200, 200, random.choice(bush_images))
 ]
 
 player = Tank(1000, 1000)
@@ -166,17 +187,23 @@ while running:
         player_rect = pygame.Rect(player.x - player.size//2, player.y - player.size//2, player.size, player.size)
         player.is_hidden = False
         for bush in bushes:
-            if player_rect.colliderect(bush.rect):
+            # Thu nhỏ hitbox bụi cỏ lại thật sâu (trừ đi 140 hoặc 160 pixel tùy ảnh của bạn)
+            shrunk_bush_rect = bush.rect.inflate(-120, -120) 
+            
+            # CẬP NHẬT: Bắt buộc TÂM xe tank (player.x, player.y) phải nằm trong hitbox này
+            if shrunk_bush_rect.collidepoint(player.x, player.y):
                 player.is_hidden = True
                 break
 
         is_actually_hidden = player.is_hidden and (current_time > player.reveal_timer)
 
         for enemy in enemies[:]:
-            enemy_rect = pygame.Rect(enemy.x - enemy.size//2, enemy.y - enemy.size//2, enemy.size, enemy.size)
             enemy.is_hidden = False
             for bush in bushes:
-                if enemy_rect.colliderect(bush.rect):
+                shrunk_bush_rect = bush.rect.inflate(-160, -160)
+                
+                # Kẻ địch cũng phải có tâm xe nằm trong bụi cỏ mới tàng hình
+                if shrunk_bush_rect.collidepoint(enemy.x, enemy.y):
                     enemy.is_hidden = True
                     break
 
@@ -313,8 +340,32 @@ while running:
         camera_x = max(0, min(camera_x, MAP_WIDTH - WIDTH))
         camera_y = max(0, min(camera_y, MAP_HEIGHT - HEIGHT))
 
-        screen.fill(BG_COLOR)
+        # ==========================================
+        # CẬP NHẬT MỚI: VẼ MẶT ĐẤT LÓT GẠCH
+        # ==========================================
+        if using_bg_sprite:
+            # Tính toán vị trí bắt đầu lát gạch sao cho nó trượt theo camera
+            start_x = - (camera_x % bg_tile_w)
+            start_y = - (camera_y % bg_tile_h)
+            
+            # Lát gạch cho toàn bộ màn hình hiển thị
+            for x in range(int(start_x), WIDTH, bg_tile_w):
+                for y in range(int(start_y), HEIGHT, bg_tile_h):
+                    screen.blit(ground_tile, (x, y))
+        else:
+            # Code vẽ nền xám kẻ ô dự phòng (nếu không có ảnh ground_tile.png)
+            screen.fill((210, 230, 240))
+            grid_size = 60
+            start_x = - (camera_x % grid_size)
+            start_y = - (camera_y % grid_size)
+            for x in range(int(start_x), WIDTH, grid_size):
+                pygame.draw.line(screen, (180, 200, 210), (x, 0), (x, HEIGHT), 2)
+            for y in range(int(start_y), HEIGHT, grid_size):
+                pygame.draw.line(screen, (180, 200, 210), (0, y), (WIDTH, y), 2)
 
+        # ==========================================
+        # VẼ CÁC VẬT THỂ (Thứ tự từ dưới đất lên trên cao)
+        # ==========================================
         for track in tracks: 
             track.draw(screen, camera_x, camera_y)
         for wall in walls: wall.draw(screen, camera_x, camera_y)

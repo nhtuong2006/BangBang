@@ -9,7 +9,7 @@ class EnemyTank:
         self.x = x
         self.y = y
         self.speed = 1.0     
-        self.size = 80
+        self.size = 100
         self.max_hp = 30 
         self.hp = 30
         
@@ -218,7 +218,7 @@ class SniperEnemy(EnemyTank):
 class KamikazeEnemy(EnemyTank):
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.size = 80 
+        self.size = 100 
         try:
             raw_body = pygame.image.load('kamikaze_body.png').convert_alpha()
             self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
