@@ -78,7 +78,7 @@ bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
 settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
-assets.py: Nạp và cache ảnh.
+assets.py: Nạp, co giãn, xoay và cache ảnh.
 game_clock.py: Đồng hồ gameplay, dừng lại khi tạm dừng.
 tests/: Test tự động cho phần logic.
 
@@ -90,6 +90,10 @@ python -m pytest
 Chạy giả lập nhiều trận không màn hình để kiểm tra AI (số phát bắn vướng tường, số bot kẹt, FPS):
 Bash
 python tools/simulate.py
+
+Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa (lưu ra anh_chup.png):
+Bash
+python tools/screenshot.py
 
 📝 Đóng góp
 Nếu bạn có ý tưởng hay muốn cải thiện game (thêm loại tank mới, map mới...), hãy thoải mái tạo Pull Request hoặc mở Issue nhé!
