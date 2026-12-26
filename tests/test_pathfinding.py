@@ -78,3 +78,22 @@ def test_separation_never_pushes_into_wall_or_off_map(game):
         for enemy in game.enemies:
             assert not enemy.hits_wall(game.walls)
             assert pygame.Rect(0, 0, MAP_WIDTH, MAP_HEIGHT).contains(enemy.get_rect())
+
+
+@pytest.mark.parametrize("size", [ENEMY_SIZE, SNIPER_SIZE])
+def test_grid_keeps_clear_of_walls_and_whole_map_stays_connected(screen, size):
+    walls = main.create_walls()
+    grid = NavMap(walls).grid(size)
+    for x, y in map(grid.center, grid.free):
+        box = pygame.Rect(x - size // 2 - 1, y - size // 2 - 1, size + 2, size + 2)
+        assert box.collidelist([w.rect for w in walls]) == -1
+    assert len(grid.points_within(grid.center(grid.free_list[0]), float("inf"))) == len(grid.free)
+
+
+def test_path_from_against_a_wall_first_leads_away_from_it(screen):
+    # Xe áp sát mép phải tường, ngay trên góc dưới: phải ra xa tường trước rồi mới vòng qua góc
+    wall = Wall(1400, 1000, 300, 80)
+    grid = NavMap([wall]).grid(ENEMY_SIZE)
+    for y in range(1040, 1130, 5):
+        path = grid.find_path((1750, y), (1500, 1300))
+        assert not any(box.colliderect(wall.rect) for box in boxes_along([(1750, y)] + path, ENEMY_SIZE))

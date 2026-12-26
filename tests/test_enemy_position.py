@@ -58,7 +58,7 @@ def test_enemy_cannot_leave_map(screen, enemy_type, angle_deg):
 
 def test_sniper_stops_near_player_but_normal_tank_keeps_coming(game):
     x = game.player.x - 520
-    sniper, tank = SniperEnemy(x, 1000), EnemyTank(x, 1300)
+    sniper, tank = SniperEnemy(x, 1000), EnemyTank(x, 1200)
     game.enemies = [sniper, tank]
     for _ in range(60):
         game.update(Keys(), 16)

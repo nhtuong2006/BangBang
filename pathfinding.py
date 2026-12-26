@@ -1,4 +1,5 @@
 """Tìm đường trên lưới ô vuông. Tường được nới rộng theo size của xe nên xe không kẹt góc."""
+import functools
 import heapq
 import math
 import pygame
@@ -17,19 +18,27 @@ class NavMap:
 
     def grid(self, size):
         if size not in self._grids:
-            self._grids[size] = NavGrid(self.walls, size)
+            self._grids[size] = _build_grid(tuple(tuple(wall.rect) for wall in self.walls), size)
         return self._grids[size]
 
 
+@functools.lru_cache(maxsize=16)
+def _build_grid(wall_rects, size):
+    """Bản đồ giống nhau thì dùng lại lưới cũ, chơi lại không phải dựng lại."""
+    return NavGrid([pygame.Rect(rect) for rect in wall_rects], size)
+
+
 class NavGrid:
-    def __init__(self, walls, size):
+    def __init__(self, wall_rects, size):
         half = size // 2
         # Tâm xe nằm trong các vùng này nghĩa là thân xe chạm tường
-        self.blocked = [pygame.Rect(w.rect.left - half + 1, w.rect.top - half + 1,
-                                    w.rect.width + 2 * half - 1, w.rect.height + 2 * half - 1) for w in walls]
+        self.blocked = [pygame.Rect(rect.left - half + 1, rect.top - half + 1,
+                                    rect.width + 2 * half - 1, rect.height + 2 * half - 1) for rect in wall_rects]
+        # Đường đi luôn cách tường thêm vài pixel: đi sát rạt thì sai số làm tròn làm xe vướng góc tường
+        self.line_blocked = [rect.inflate(4, 4) for rect in self.blocked]
         self.bounds = pygame.Rect(half, half, MAP_WIDTH - size + 1, MAP_HEIGHT - size + 1)
         cells = [(c, r) for c in range(MAP_WIDTH // GRID_SIZE) for r in range(MAP_HEIGHT // GRID_SIZE)]
-        self.free = {cell for cell in cells if self.is_free(*self.center(cell))}
+        self.free = {cell for cell in cells if self._has_room(*self.center(cell))}
         self.free_list = sorted(self.free) # Thứ tự cố định để kết quả ngẫu nhiên lặp lại được theo seed
         self.neighbors = {cell: self._find_neighbors(cell) for cell in self.free}
 
@@ -39,11 +48,14 @@ class NavGrid:
 
     def is_free(self, x, y):
         """Xe đặt tâm tại (x, y) nằm trọn trong map và không chạm tường."""
-        return self.bounds.collidepoint(x, y) and not any(rect.collidepoint(x, y) for rect in self.blocked)
+        return bool(self.bounds.collidepoint(x, y)) and pygame.Rect(x, y, 1, 1).collidelist(self.blocked) == -1
+
+    def _has_room(self, x, y):
+        return bool(self.bounds.collidepoint(x, y)) and pygame.Rect(x, y, 1, 1).collidelist(self.line_blocked) == -1
 
     def is_line_clear(self, start, end):
         """Xe đi thẳng từ start đến end mà không chạm tường."""
-        return not any(rect.clipline(start, end) for rect in self.blocked)
+        return not any(rect.clipline(start, end) for rect in self.line_blocked)
 
     def _find_neighbors(self, cell):
         c, r = cell
@@ -71,7 +83,8 @@ class NavGrid:
         nearby.sort(key=lambda cell: math.dist(self.center(cell), point))
         if reachable:
             for cell in nearby:
-                if self.is_line_clear(point, self.center(cell)):
+                # Xe có thể đang áp sát tường nên chỉ xét tường thật, không tính phần chừa thêm
+                if not any(rect.clipline(point, self.center(cell)) for rect in self.blocked):
                     return cell
         if nearby:
             return nearby[0]

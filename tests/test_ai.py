@@ -6,7 +6,6 @@ import pytest
 
 import main
 from ai import ATTACK, CHASE, PATROL, RETREAT, SEARCH, BotBrain, World, can_see
-from bush import Bush
 from conftest import Keys
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from pathfinding import NavMap
@@ -309,3 +308,23 @@ def test_bots_stay_inside_map_and_out_of_walls(arena):
 def test_ai_does_not_draw():
     source = open(main.__file__.replace("main.py", "ai.py"), encoding="utf-8").read()
     assert ".blit(" not in source and "pygame.draw" not in source
+
+
+@pytest.mark.parametrize("position, goal", [
+    ((1579, 1665), (1900, 1380)), ((1019, 459), (1420, 60)),
+    ((1534, 776), (1500, 860)), ((1626, 1237), (2220, 660)),
+])
+@pytest.mark.parametrize("enemy_type", [EnemyTank, SniperEnemy])
+def test_bot_never_idles_next_to_a_corner(arena, enemy_type, position, goal):
+    # Các vị trí này từng làm bot đứng chờ mãi: đường thẳng tới đích lúc thông lúc không do làm tròn
+    arena.walls = main.create_walls()
+    arena.player.x, arena.player.y = 100, 100
+    bot = enemy_type(*position)
+    if bot.hits_wall(arena.walls):
+        pytest.skip("xe cỡ này không đứng được ở đây")
+    arena.enemies = [bot]
+    run(arena, 16)
+    bot.controller.goal = goal
+    goals = []
+    run(arena, 20000, lambda: goals.append(bot.controller.goal))
+    assert any(g != goal for g in goals)  # đã tới nơi và chọn điểm khác

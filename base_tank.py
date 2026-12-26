@@ -4,6 +4,7 @@ import pygame
 from settings import *
 from game_clock import game_clock
 from bullet import muzzle_position
+from command import Command
 from assets import load_image
 from effects import TrackMark, rotate_body, turn_towards
 
@@ -29,6 +30,7 @@ class BaseTank:
         self.body_angle = -90           # Hướng thân xe theo độ, ban đầu hướng lên
         self.is_hidden = False
         self.reveal_timer = 0
+        self.last_command = Command()
 
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20        # Cứ đi được 20 pixel thì in 1 vệt bánh xe
@@ -48,6 +50,7 @@ class BaseTank:
     # --- Thực hiện lệnh ---
     def update(self, command, walls, tracks_list):
         """Thực hiện lệnh của một khung hình, trả về danh sách đạn vừa bắn."""
+        self.last_command = command
         if command.aim is not None:
             self.angle_rad = command.aim
         self.move(command, walls, tracks_list)

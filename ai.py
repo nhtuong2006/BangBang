@@ -207,8 +207,9 @@ class BotBrain:
         if self.is_at(goal, tolerance):
             return None
         if grid.is_line_clear(position, goal):
-            self.path = []
-            self.path_goal = None
+            # Vẫn ghi vào path: khung hình sau đường thẳng có thể bị coi là vướng do làm tròn
+            self.path = [goal]
+            self.path_goal = goal
             return self.direction_to(goal)
 
         goal_moved = self.path_goal is None or math.dist(self.path_goal, goal) > GRID_SIZE

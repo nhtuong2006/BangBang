@@ -19,6 +19,9 @@ from assets import load_image
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
 
+# Loại xuất hiện nhiều lần thì dễ được chọn hơn
+ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
+
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
 
@@ -67,7 +70,7 @@ class Game:
         self.running = True
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
         self.walls = create_walls()
-        self.nav = None
+        self.build_nav()
         self.bushes = create_bushes()
         self.reset()
 
@@ -126,8 +129,7 @@ class Game:
 
     def spawn_enemy(self):
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
-        enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
-        selected_enemy_class = self.rng.choice(enemy_types)
+        selected_enemy_class = self.rng.choice(ENEMY_TYPES)
         x, y = self.find_spawn_position(selected_enemy_class.SIZE)
         self.enemies.append(selected_enemy_class(x, y))
         self.enemies_spawned += 1
@@ -143,6 +145,12 @@ class Game:
             rect = pygame.Rect(x - half_size, y - half_size, size, size)
             if not any(rect.colliderect(wall.rect) for wall in self.walls):
                 return x, y
+
+    def build_nav(self):
+        """Dựng sẵn lưới tìm đường cho mọi loại địch để không bị khựng giữa trận."""
+        self.nav = NavMap(self.walls)
+        for enemy_class in set(ENEMY_TYPES):
+            self.nav.grid(enemy_class.SIZE)
 
     def separate_enemies(self):
         """Đẩy nhẹ các xe địch đang đè lên nhau ra xa."""
@@ -214,8 +222,8 @@ class Game:
                 self.player.is_hidden = True
                 break
 
-        if self.nav is None or self.nav.walls is not self.walls:
-            self.nav = NavMap(self.walls)
+        if self.nav.walls is not self.walls:
+            self.build_nav()
         world = World(self.player, self.walls, self.nav, current_time)
 
         for enemy in self.enemies[:]:

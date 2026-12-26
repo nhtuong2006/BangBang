@@ -1,4 +1,5 @@
 import os
+import random
 import sys
 
 # Phải đặt trước khi import pygame để chạy được trên máy không có màn hình
@@ -35,7 +36,7 @@ def game(screen):
     """Một ván đang PLAYING, không có tường và bụi cỏ để test không phụ thuộc bản đồ."""
     from main import Game
 
-    g = Game(screen)
+    g = Game(screen, random.Random(1))
     g.walls = []
     g.bushes = []
     g.game_state = "PLAYING"
