@@ -1,3 +1,6 @@
 __pycache__/
 .pytest_cache/
 anh_chup*.png
+dist/
+build/
+.venv-build/

@@ -1,6 +1,13 @@
 🚀 Bang Bang 2D - Pygame Project
 Một tựa game bắn xe tank 2D lấy cảm hứng từ siêu phẩm Bang Bang (Sixcube), được xây dựng hoàn toàn bằng thư viện Pygame. Game bao gồm hệ thống kỹ năng đa dạng, AI kẻ địch thông minh và cơ chế chiến thuật ẩn nấp trong bụi cỏ.
 
+🎁 Chơi ngay trên Windows (không cần cài Python)
+1. Tải BangBang.zip rồi giải nén ra một thư mục. Đừng mở game ngay bên trong file .zip.
+2. Mở thư mục BangBang, bấm đúp vào BangBang.exe. Đừng tách BangBang.exe khỏi thư mục _internal nằm cạnh nó.
+3. Windows có thể hiện bảng xanh "Windows protected your PC" vì game không có chữ ký số. Nếu bạn tin người gửi file thì bấm "More info" rồi "Run anyway". Một số phần mềm diệt virus cũng có thể cảnh báo nhầm.
+
+Bấm "Bắt đầu", chọn tank rồi "Vào trận". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
+
 🌟 Tính năng nổi bật
 Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Space, E, Q và chuột phải:
 
@@ -78,23 +85,24 @@ Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
 
-🛠 Yêu cầu hệ thống
-Python 3.x
-Thư viện Pygame
-
-🚀 Cài đặt và Chạy game
-Tải mã nguồn:
+🛠 Chạy từ mã nguồn
+Cần Python 3.9 - 3.13 (pygame 2.6.1 chưa có bản cài sẵn cho Python mới hơn).
 Bash
-git clone https://github.com/username/bangbang-2d.git
-cd bangbang-2d
-
-Cài đặt thư viện:
-Bash
-pip install pygame
-
-Chạy game:
-Bash
+git clone https://github.com/nhtuong2006/BangBang.git
+cd BangBang
+pip install -r requirements.txt
 python main.py
+
+📦 Đóng gói thành .exe (Windows)
+Bấm đúp vào build.bat, hoặc chạy trong cửa sổ lệnh:
+Bash
+build.bat
+
+Lần đầu mất khoảng một phút và cần mạng để tải pygame, PyInstaller vào thư mục riêng .venv-build, không đụng tới Python của máy. Kết quả:
+dist/BangBang/BangBang.exe: chơi thử.
+dist/BangBang.zip: gửi cho bạn bè.
+
+Thêm ảnh mới vào game thì ghi tên ảnh vào IMAGES trong tools/build_exe.py, nếu quên thì test sẽ báo. Không commit dist/, build/ và .venv-build/.
 
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game.
@@ -122,6 +130,8 @@ effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
 settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS), thông số hình ảnh (bóng đổ, độ mờ bụi cỏ, tối góc, số hạt hiệu ứng; đặt SCREEN_SHAKE = False để tắt rung màn hình) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
 assets.py: Nạp, co giãn, xoay và cache ảnh.
+icon.py: Vẽ icon của cửa sổ và file .exe từ ảnh tank.
+build.bat & tools/build_exe.py: Đóng gói thành .exe và .zip.
 game_clock.py: Đồng hồ gameplay, dừng lại khi tạm dừng.
 tests/: Test tự động cho phần logic.
 

@@ -21,6 +21,7 @@ from waves import Waves
 from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
+from icon import build_icon
 from hud import Hud
 from tanks import TANK_TYPES
 from menu import Menu
@@ -655,7 +656,8 @@ def main():
     pygame.mixer.pre_init(44100, -16, 2, AUDIO_BUFFER, allowedchanges=0)
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED) # SCALED: F11 phóng to đúng tỉ lệ, chuột tự đổi tọa độ
-    pygame.display.set_caption("Game Bắn Tank 2D - Menu & Luồng Game")
+    pygame.display.set_icon(build_icon()) # Sau set_mode: nạp ảnh cần có cửa sổ
+    pygame.display.set_caption("Bang Bang 2D")
     clock = pygame.time.Clock()
 
     game = Game(screen, storage=Storage(get_save_path()))
