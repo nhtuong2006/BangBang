@@ -146,6 +146,7 @@ def play(job):
 def measure_fps(difficulty=DEFAULT_DIFFICULTY, frames=1800):
     """Thời gian tính và vẽ một khung hình khi luôn có đủ 8 bot."""
     game = new_game(99, difficulty)
+    game.renderer.prepare(game.walls)
     fake = FakePlayer(random.Random(99))
     times = []
     for _ in range(frames):

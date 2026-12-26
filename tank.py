@@ -111,7 +111,7 @@ class Tank(BaseTank):
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        alpha = 100 if self.is_concealed() else 255
+        alpha = CONCEALED_PLAYER_ALPHA if self.is_concealed() else 255
 
         if not self.has_body_image:
             self.body_sprite = Sprite(self.make_fallback_body(), rotate=rotate_body) # Đổi màu khi lướt
@@ -121,6 +121,10 @@ class Tank(BaseTank):
         if self.is_invincible:
             pygame.draw.circle(surface, (255, 215, 0), (int(draw_x), int(draw_y)), self.size + 10, 5)
         self.draw_turret(surface, draw_x, draw_y, alpha)
+
+    def draw_bars(self, surface, offset_x, offset_y):
+        draw_x = self.x - offset_x
+        draw_y = self.y - offset_y
         self.draw_bar(surface, draw_x, draw_y, 15, self.hp / self.max_hp, GREEN, RED)
         self.draw_bar(surface, draw_x, draw_y, 8, self.mp / self.max_mp, (0, 191, 255), BLACK)
 

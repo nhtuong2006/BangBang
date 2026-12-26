@@ -68,7 +68,8 @@ def build_scene():
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "anh_chup.png"
     game = build_scene()
-    game.draw()
+    for _ in range(30): # Đủ để bụi cỏ mờ hẳn
+        game.draw()
     pygame.image.save(game.screen, path)
     print("Đã lưu", os.path.abspath(path))
 

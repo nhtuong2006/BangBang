@@ -139,8 +139,16 @@ class BaseTank:
 
     def draw_turret(self, surface, draw_x, draw_y, alpha=255):
         pivot_x, pivot_y = self.get_turret_pivot()
-        self.turret_sprite.draw(surface, draw_x + pivot_x - self.x, draw_y + pivot_y - self.y,
-                                math.degrees(self.angle_rad), alpha)
+        x, y = draw_x + pivot_x - self.x, draw_y + pivot_y - self.y
+        angle_deg = math.degrees(self.angle_rad)
+        shadow_x, shadow_y = TURRET_SHADOW_OFFSET
+        self.turret_sprite.draw_shadow(surface, x + shadow_x, y + shadow_y, angle_deg, alpha)
+        self.turret_sprite.draw(surface, x, y, angle_deg, alpha)
+
+    def draw_shadow(self, surface, offset_x, offset_y):
+        """Bóng của thân xe trên mặt đất. Bóng tháp pháo đổ lên thân nên vẽ cùng tháp pháo."""
+        dx, dy = TANK_SHADOW_OFFSET
+        self.body_sprite.draw_shadow(surface, self.x - offset_x + dx, self.y - offset_y + dy, self.body_angle)
 
     def draw_bar(self, surface, draw_x, draw_y, offset, ratio, color, back_color):
         """Vẽ một thanh (máu, năng lượng) ở phía trên xe."""

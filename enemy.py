@@ -40,15 +40,22 @@ class EnemyTank(BaseTank):
         x, y = self.get_muzzle(walls, command.aim_distance)
         return self.BULLET_CLASS(x, y, self.angle_rad)
 
+    def leave_track(self, move_angle_deg, tracks_list):
+        if not self.is_concealed(): # Vệt bánh mới trong bụi sẽ làm lộ địch đang nấp
+            super().leave_track(move_angle_deg, tracks_list)
+
     def draw_warning(self, surface, offset_x, offset_y, walls):
         """Dấu hiệu báo trước đòn đánh, hiện cả khi xe đang nấp trong bụi."""
 
     def draw(self, surface, offset_x, offset_y):
-        if self.is_concealed(): return
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
         self.draw_body(surface, draw_x, draw_y)
         self.draw_turret(surface, draw_x, draw_y)
+
+    def draw_bars(self, surface, offset_x, offset_y):
+        draw_x = self.x - offset_x
+        draw_y = self.y - offset_y
         self.draw_bar(surface, draw_x, draw_y, 15, self.hp / self.max_hp, YELLOW, RED)
 
 class SniperEnemy(EnemyTank):

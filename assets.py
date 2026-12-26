@@ -2,6 +2,7 @@
 import math
 import os
 import pygame
+from settings import SHADOW_ALPHA
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -35,9 +36,26 @@ def _read(name, alpha):
     return image.convert_alpha() if alpha else image.convert()
 
 
+def _angle_key(angle_deg):
+    return round(angle_deg / ANGLE_STEP) * ANGLE_STEP % 360
+
+
 def rotate_image(image, angle_deg):
     """Xoay ảnh vốn hướng sang phải về hướng angle_deg (0 = phải, 90 = xuống dưới)."""
     return pygame.transform.rotozoom(image, -angle_deg, 1)
+
+
+def make_shadow(image):
+    """Bóng đen mềm viền theo hình của ảnh. Trả về (ảnh bóng, phần lề thêm ở mỗi cạnh)."""
+    margin = 6
+    width, height = image.get_width() + 2 * margin, image.get_height() + 2 * margin
+    shadow = pygame.Surface((width, height), pygame.SRCALPHA)
+    image.set_alpha(255)
+    shadow.blit(image, (margin, margin))
+    shadow.fill((0, 0, 0, SHADOW_ALPHA), special_flags=pygame.BLEND_RGBA_MULT)
+    # Thu nhỏ rồi phóng to để viền mềm đi
+    blurred = pygame.transform.smoothscale(shadow, (max(1, width // 3), max(1, height // 3)))
+    return pygame.transform.smoothscale(blurred, (width, height)), margin
 
 
 class Sprite:
@@ -51,10 +69,20 @@ class Sprite:
         # Từ trục tới tâm ảnh, tính theo ảnh chưa xoay
         self.to_center = (width / 2 - pivot[0], height / 2 - pivot[1])
         self._rotated = {}
+        self._shadows = {}
+
+    def draw_shadow(self, surface, x, y, angle_deg, alpha=255):
+        image, left, top = self.get_rotated(angle_deg)
+        key = _angle_key(angle_deg)
+        if key not in self._shadows:
+            self._shadows[key] = make_shadow(image)
+        shadow, margin = self._shadows[key]
+        shadow.set_alpha(alpha)
+        surface.blit(shadow, (round(x + left - margin), round(y + top - margin)))
 
     def get_rotated(self, angle_deg):
         """Trả về (ảnh đã xoay, độ lệch từ trục tới góc trên bên trái của ảnh)."""
-        key = round(angle_deg / ANGLE_STEP) * ANGLE_STEP % 360
+        key = _angle_key(angle_deg)
         if key not in self._rotated:
             image = self.rotate(self.image, key)
             cos, sin = math.cos(math.radians(key)), math.sin(math.radians(key))

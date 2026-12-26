@@ -21,6 +21,18 @@ BLUE = (0, 0, 255)
 GRAY = (128, 128, 128)
 
 # ==========================================
+# HÌNH ẢNH (không ảnh hưởng lối chơi)
+# ==========================================
+SHADOW_ALPHA = 125              # Độ đậm của bóng đổ
+WALL_SHADOW_OFFSET = (9, 11)    # Ánh sáng từ trên trái nên mọi bóng lệch xuống phải
+TANK_SHADOW_OFFSET = (7, 9)
+TURRET_SHADOW_OFFSET = (4, 5)
+BUSH_FADED_ALPHA = 85           # Bụi cỏ mờ tới mức này khi có xe nhìn thấy được ở trong
+BUSH_FADE_SPEED = 20
+CONCEALED_PLAYER_ALPHA = 215    # Xe người chơi trong suốt chừng này khi đang tàng hình
+VIGNETTE_ALPHA = 120            # Độ tối ở bốn góc màn hình
+
+# ==========================================
 # CÂN BẰNG GAME (thời gian: mili giây, tốc độ: pixel/khung hình)
 # ==========================================
 

@@ -14,6 +14,7 @@ from effects import Explosion
 from ai import BotBrain, World
 from pathfinding import NavMap
 from player_input import PlayerInput
+from renderer import Renderer
 from assets import load_image
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
@@ -54,6 +55,7 @@ class Game:
 
     def __init__(self, screen, rng=None):
         self.screen = screen
+        self.renderer = Renderer(screen)
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
         self.font = pygame.font.SysFont('tahoma', 36)
@@ -66,9 +68,6 @@ class Game:
         self.explosion_frames = [load_image(f'explosion{i}.png', (100, 100)) for i in range(1, 9)]
         if None in self.explosion_frames:
             self.explosion_frames = None
-
-        # Ảnh nền không trong suốt nên dùng convert() để tối ưu FPS
-        self.ground_tile = load_image('ground_tile.png', alpha=False)
 
         self.running = True
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
@@ -353,50 +352,7 @@ class Game:
                     pygame.draw.rect(screen, YELLOW, rect.inflate(24, 14), 2)
 
         else:
-            # Nếu đang ở các trạng thái khác (PLAYING, PAUSED, GAME_OVER), vẽ thế giới game làm nền
-            camera_x, camera_y = self.get_camera()
-
-            # ==========================================
-            # CẬP NHẬT MỚI: VẼ MẶT ĐẤT LÓT GẠCH
-            # ==========================================
-            if self.ground_tile:
-                bg_tile_w, bg_tile_h = self.ground_tile.get_size()
-                # Tính toán vị trí bắt đầu lát gạch sao cho nó trượt theo camera
-                start_x = - (camera_x % bg_tile_w)
-                start_y = - (camera_y % bg_tile_h)
-
-                # Lát gạch cho toàn bộ màn hình hiển thị
-                for x in range(int(start_x), WIDTH, bg_tile_w):
-                    for y in range(int(start_y), HEIGHT, bg_tile_h):
-                        screen.blit(self.ground_tile, (x, y))
-            else:
-                # Code vẽ nền xám kẻ ô dự phòng (nếu không có ảnh ground_tile.png)
-                screen.fill((210, 230, 240))
-                grid_size = 60
-                start_x = - (camera_x % grid_size)
-                start_y = - (camera_y % grid_size)
-                for x in range(int(start_x), WIDTH, grid_size):
-                    pygame.draw.line(screen, (180, 200, 210), (x, 0), (x, HEIGHT), 2)
-                for y in range(int(start_y), HEIGHT, grid_size):
-                    pygame.draw.line(screen, (180, 200, 210), (0, y), (WIDTH, y), 2)
-
-            # ==========================================
-            # VẼ CÁC VẬT THỂ (Thứ tự từ dưới đất lên trên cao)
-            # ==========================================
-            for track in self.tracks:
-                track.draw(screen, camera_x, camera_y)
-            for wall in self.walls: wall.draw(screen, camera_x, camera_y)
-            for bush in self.bushes: bush.draw(screen, camera_x, camera_y)
-            for item in self.items: item.draw(screen, camera_x, camera_y)
-            for enemy in self.enemies: enemy.draw_warning(screen, camera_x, camera_y, self.walls)
-            for enemy in self.enemies: enemy.draw(screen, camera_x, camera_y)
-
-            if self.player.hp > 0: self.player.draw(screen, camera_x, camera_y)
-
-            for bullet in self.player_bullets: bullet.draw(screen, camera_x, camera_y)
-            for bullet in self.enemy_bullets: bullet.draw(screen, camera_x, camera_y)
-            for explosion in self.explosions:
-                explosion.draw(screen, camera_x, camera_y)
+            self.renderer.draw(self)
 
             # Vẽ điểm và số địch (chỉ hiện khi PLAYING hoặc PAUSED)
             if self.game_state in ["PLAYING", "PAUSED"]:
@@ -490,6 +446,7 @@ def main():
     clock = pygame.time.Clock()
 
     game = Game(screen)
+    game.renderer.prepare(game.walls)
     player_input = PlayerInput()
     dt = 0
     while game.running:

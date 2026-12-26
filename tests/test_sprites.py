@@ -41,8 +41,9 @@ def test_turret_pivot_sits_on_the_black_hole(screen, tank_type, body_angle):
 
 @pytest.mark.parametrize("tank_type", TANKS)
 @pytest.mark.parametrize("aim_deg", [0, 50, 133, 270])
-def test_bullet_leaves_from_the_visible_muzzle(screen, tank_type, aim_deg):
+def test_bullet_leaves_from_the_visible_muzzle(screen, monkeypatch, tank_type, aim_deg):
     tank = tank_type(200, 200)
+    monkeypatch.setattr(tank.turret_sprite, "draw_shadow", lambda *args: None)  # chỉ đo nòng súng
     tank.body_angle = 20
     tank.angle_rad = math.radians(aim_deg)
     surface = draw_on_blank(lambda s: tank.draw_turret(s, 200, 200))
