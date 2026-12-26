@@ -25,6 +25,7 @@ GRAY = (128, 128, 128)
 # --- Người chơi ---
 PLAYER_SPEED = 2
 PLAYER_SIZE = 80
+PLAYER_TURRET_LENGTH = 1.25     # Chiều dài ảnh nòng súng so với thân xe
 PLAYER_MAX_HP = 100
 PLAYER_MAX_MP = 100
 PLAYER_MP_REGEN = 0.1           # MP hồi mỗi khung hình
@@ -64,11 +65,13 @@ SCORE_PER_KILL = 10
 
 ENEMY_SPEED = 1.0
 ENEMY_SIZE = 100
+ENEMY_TURRET_LENGTH = 1.2
 ENEMY_MAX_HP = 30
 ENEMY_SHOOT_COOLDOWN = 2000
 ENEMY_BULLET_DAMAGE = 10
 
 SNIPER_SIZE = 80
+SNIPER_TURRET_LENGTH = 1.5
 SNIPER_STOP_DISTANCE = 500      # Bắn tỉa dừng lại khi cách người chơi dưới mức này
 SNIPER_BULLET_DAMAGE = 20
 

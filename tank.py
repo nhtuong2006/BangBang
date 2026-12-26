@@ -2,6 +2,8 @@ import pygame
 import math
 from settings import *
 from bullet import Bullet, HomingBullet
+from assets import load_image
+from effects import TrackMark
 
 class Tank:
     def __init__(self, x, y):
@@ -49,33 +51,21 @@ class Tank:
         self.normal_shoot_cooldown = NORMAL_SHOOT_COOLDOWN
         self.last_normal_shoot_time = 0
         
-        self.using_sprites = False
-        try:
-            raw_body = pygame.image.load('player_body.png').convert_alpha()
-            # Thân xe tự động co giãn theo self.size
-            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
-            
-            raw_turret = pygame.image.load('player_turret.png').convert_alpha()
-            # Nòng súng cũng nên co giãn tỷ lệ theo self.size
-            # Ví dụ: Dài = size * 1.25, Rộng = size * 0.35
-            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size * 1.25), int(self.size * 0.35))) 
-            self.using_sprites = True
-        except FileNotFoundError:
+        # Thân xe và nòng súng co giãn theo self.size
+        turret_length = int(self.size * PLAYER_TURRET_LENGTH)
+        self.base_image = load_image('player_body.png', (self.size, self.size))
+        self.original_turret = load_image('player_turret.png', (turret_length, int(self.size * 0.35)))
+        self.using_sprites = self.base_image is not None
+        if self.base_image is None:
             self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-            self.turret_image = pygame.Surface((int(self.size * 1.25), int(self.size * 0.25)), pygame.SRCALPHA)
-            pygame.draw.rect(self.turret_image, RED, (0, 0, int(self.size * 1.25), int(self.size * 0.25)))
-            self.original_turret = self.turret_image
-            print("Không tìm thấy ảnh, dùng hình vẽ tạm.")
-        # --- TÍNH NĂNG MỚI: VỆT BÁNH XE ---
+        if self.original_turret is None:
+            self.original_turret = pygame.Surface((turret_length, int(self.size * 0.25)), pygame.SRCALPHA)
+            self.original_turret.fill(RED)
+
+        # Vệt bánh xe
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20 # Cứ đi được 20 pixel thì in 1 vệt bánh xe
-        
-        try:
-            raw_track = pygame.image.load('track.png').convert_alpha()
-            # Kích thước vệt bánh bằng với kích thước xe
-            self.track_image = pygame.transform.scale(raw_track, (self.size, self.size))
-        except FileNotFoundError:
-            self.track_image = None
+        self.track_image = load_image('track.png', (self.size, self.size))
 
     def update_skills(self, keys):
         current_time = pygame.time.get_ticks()
@@ -143,7 +133,6 @@ class Tank:
                 move_angle_deg = math.degrees(move_angle_rad)
                 
                 # Tạo vệt bánh và lưu lại tọa độ mới
-                from effects import TrackMark
                 tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
                 self.last_track_pos = (self.x, self.y)
 
@@ -182,13 +171,9 @@ class Tank:
         current_time = pygame.time.get_ticks()
         is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
 
-        if is_actually_hidden:
-            self.base_image.set_alpha(100)
-        else:
-            self.base_image.set_alpha(255)
-
-        base_rect = self.base_image.get_rect(center=(draw_x, draw_y))
-        surface.blit(self.base_image, base_rect)
+        body = self.base_image.copy()
+        body.set_alpha(100 if is_actually_hidden else 255)
+        surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
         
         if self.is_shielded:
             pygame.draw.circle(surface, (255, 255, 255), (int(draw_x), int(draw_y)), self.size + 5, 3)

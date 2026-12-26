@@ -10,6 +10,7 @@ from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
+from assets import load_image
 
 SPAWN_ENEMY_EVENT = pygame.USEREVENT + 1
 
@@ -48,34 +49,13 @@ class Game:
         self.tiny_font = pygame.font.SysFont('tahoma', 14, bold=True)
         self.title_font = pygame.font.SysFont('tahoma', 100, bold=True) # Font siêu to cho tên game
 
-        # ==========================================
-        # CẬP NHẬT MỚI: TẢI 8 FRAMES ẢNH NỔ TUNG
-        # ==========================================
-        self.explosion_frames = []
-        try:
-            for i in range(1, 9): # Giả sử tên file là explosion1.png -> explosion8.png
-                img = pygame.image.load(f'explosion{i}.png').convert_alpha()
-                # Ép kích thước hiệu ứng nổ to hơn xe tank một chút cho "đã"
-                scaled_img = pygame.transform.scale(img, (100, 100)) # Giả sử size tank hiện tại khoảng 60-80
-                self.explosion_frames.append(scaled_img)
-            print("Nạp 8 ảnh hiệu ứng nổ thành công.")
-        except FileNotFoundError:
-            print("Cảnh báo: Không tìm thấy 8 ảnh nổ (explosion1.png...explosion8.png). Hiệu ứng sẽ bị bỏ qua.")
-            self.explosion_frames = None # Nếu lỗi, đặt là None để tránh lỗi code sau này
+        # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
+        self.explosion_frames = [load_image(f'explosion{i}.png', (100, 100)) for i in range(1, 9)]
+        if None in self.explosion_frames:
+            self.explosion_frames = None
 
-        # ==========================================
-        # CẬP NHẬT: TẢI ẢNH MẶT ĐẤT
-        # ==========================================
-        self.using_bg_sprite = False
-        try:
-            # Dùng convert() thay vì convert_alpha() cho ảnh nền để tối ưu FPS vì nó không có nền trong suốt
-            self.ground_tile = pygame.image.load('ground_tile.png').convert()
-            self.bg_tile_w = self.ground_tile.get_width()
-            self.bg_tile_h = self.ground_tile.get_height()
-            self.using_bg_sprite = True
-            print("Nạp ảnh lót nền thành công.")
-        except FileNotFoundError:
-            print("Cảnh báo: Không tìm thấy ảnh ground_tile.png. Sẽ dùng nền màu xám kẻ ô.")
+        # Ảnh nền không trong suốt nên dùng convert() để tối ưu FPS
+        self.ground_tile = load_image('ground_tile.png', alpha=False)
 
         self.running = True
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
@@ -331,14 +311,15 @@ class Game:
             # ==========================================
             # CẬP NHẬT MỚI: VẼ MẶT ĐẤT LÓT GẠCH
             # ==========================================
-            if self.using_bg_sprite:
+            if self.ground_tile:
+                bg_tile_w, bg_tile_h = self.ground_tile.get_size()
                 # Tính toán vị trí bắt đầu lát gạch sao cho nó trượt theo camera
-                start_x = - (camera_x % self.bg_tile_w)
-                start_y = - (camera_y % self.bg_tile_h)
+                start_x = - (camera_x % bg_tile_w)
+                start_y = - (camera_y % bg_tile_h)
 
                 # Lát gạch cho toàn bộ màn hình hiển thị
-                for x in range(int(start_x), WIDTH, self.bg_tile_w):
-                    for y in range(int(start_y), HEIGHT, self.bg_tile_h):
+                for x in range(int(start_x), WIDTH, bg_tile_w):
+                    for y in range(int(start_y), HEIGHT, bg_tile_h):
                         screen.blit(self.ground_tile, (x, y))
             else:
                 # Code vẽ nền xám kẻ ô dự phòng (nếu không có ảnh ground_tile.png)

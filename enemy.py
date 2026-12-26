@@ -3,13 +3,20 @@ import math
 import random
 from settings import *
 from bullet import Bullet, SniperBullet
+from assets import load_image
+from effects import TrackMark
 
 class EnemyTank:
+    # Lớp con chỉ cần đổi các giá trị này
+    SIZE = ENEMY_SIZE
+    BODY_IMAGE = 'enemy_body.png'
+    TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3) # (dài, rộng) theo SIZE
+
     def __init__(self, x, y):
         self.x = x
         self.y = y
         self.speed = ENEMY_SPEED
-        self.size = ENEMY_SIZE
+        self.size = self.SIZE
         self.max_hp = ENEMY_MAX_HP
         self.hp = self.max_hp
         
@@ -22,25 +29,23 @@ class EnemyTank:
         self.is_hidden = False
         self.reveal_timer = 0
         
-        # --- TÍNH NĂNG MỚI: TẢI ẢNH VỆT BÁNH XE ---
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20
-        try:
-            raw_track = pygame.image.load('track.png').convert_alpha()
-            self.track_image = pygame.transform.scale(raw_track, (self.size, self.size))
-        except FileNotFoundError:
-            self.track_image = None
-            
-        try:
-            raw_body = pygame.image.load('enemy_body.png').convert_alpha()
-            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
-            raw_turret = pygame.image.load('enemy_turret.png').convert_alpha()
-            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size*1.2), int(self.size*0.3)))
-        except FileNotFoundError:
+        self.track_image = load_image('track.png', (self.size, self.size))
+
+        self.base_image = load_image(self.BODY_IMAGE, (self.size, self.size))
+        if self.base_image is None:
             self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-            pygame.draw.rect(self.base_image, BLUE, (0, 0, self.size, self.size))
-            self.original_turret = pygame.Surface((int(self.size*1.2), 10), pygame.SRCALPHA)
-            pygame.draw.rect(self.original_turret, RED, (0, 0, int(self.size*1.2), 10))
+            self.base_image.fill(BLUE)
+        self.original_turret = self.load_turret()
+
+    def load_turret(self):
+        length = int(self.size * self.TURRET_SCALE[0])
+        turret = load_image('enemy_turret.png', (length, int(self.size * self.TURRET_SCALE[1])))
+        if turret is None:
+            turret = pygame.Surface((length, 10), pygame.SRCALPHA)
+            turret.fill(RED)
+        return turret
 
     # CẬP NHẬT: Thêm biến tracks_list vào hàm
     def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
@@ -91,7 +96,6 @@ class EnemyTank:
             if dist >= self.track_distance and self.track_image:
                 move_angle_rad = math.atan2(dy, dx)
                 move_angle_deg = math.degrees(move_angle_rad)
-                from effects import TrackMark
                 tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
                 self.last_track_pos = (self.x, self.y)
 
@@ -135,16 +139,9 @@ class EnemyTank:
         self.draw_health_bar(surface, offset_x, offset_y)
 
 class SniperEnemy(EnemyTank):
-    def __init__(self, x, y):
-        super().__init__(x, y)
-        self.size = SNIPER_SIZE
-        try:
-            raw_body = pygame.image.load('sniper_body.png').convert_alpha()
-            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
-            raw_turret = pygame.image.load('sniper_turret.png').convert_alpha()
-            self.original_turret = pygame.transform.scale(raw_turret, (int(self.size*1.5), int(self.size*0.25)))
-        except:
-            pass
+    SIZE = SNIPER_SIZE
+    BODY_IMAGE = 'sniper_body.png'
+    TURRET_SCALE = (SNIPER_TURRET_LENGTH, 0.25)
 
     # CẬP NHẬT: Thêm biến tracks_list vào hàm
     def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
@@ -201,7 +198,6 @@ class SniperEnemy(EnemyTank):
             if dist_track >= self.track_distance and self.track_image:
                 move_angle_rad = math.atan2(dy, dx)
                 move_angle_deg = math.degrees(move_angle_rad)
-                from effects import TrackMark
                 tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
                 self.last_track_pos = (self.x, self.y)
 
@@ -216,15 +212,11 @@ class SniperEnemy(EnemyTank):
         return None
 
 class KamikazeEnemy(EnemyTank):
-    def __init__(self, x, y):
-        super().__init__(x, y)
-        self.size = KAMIKAZE_SIZE
-        try:
-            raw_body = pygame.image.load('kamikaze_body.png').convert_alpha()
-            self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
-        except:
-            pass
-        self.original_turret = pygame.Surface((0,0), pygame.SRCALPHA) 
+    SIZE = KAMIKAZE_SIZE
+    BODY_IMAGE = 'kamikaze_body.png'
+
+    def load_turret(self):
+        return pygame.Surface((0, 0), pygame.SRCALPHA) # Xe cảm tử không có nòng súng
 
     def shoot(self, player_x, player_y, player_is_hidden):
         return None
