@@ -1,14 +1,14 @@
-"""HUD trong trận: ô điểm, thanh kỹ năng, bảng máu. Khung nào che mất xe thì tự mờ đi."""
+"""HUD trong trận: ô điểm, thanh kỹ năng, bảng máu, bản đồ nhỏ, mũi tên chỉ địch. Khung nào che mất xe thì tự mờ đi."""
 import math
 from dataclasses import dataclass
 import pygame
 from settings import *
-from assets import shared_sprite
+from assets import Sprite, shared_sprite
 from base_tank import visible_tanks
 from command import DASH, HOMING, SHIELD, SPREAD
 from game_clock import game_clock
-from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, WARNING_COLOR,
-                blit_center, get_hp_color, get_icon, get_outlined_text, get_text, rounded_box)
+from ui import (DISABLED_COLOR, ENEMY_HP_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, WARNING_COLOR,
+                blit_center, get_hp_color, get_icon, get_outlined_text, get_text, rounded_box, smooth_image)
 
 HUD_MARGIN = 12
 LAYER_MARGIN = 14               # Chừa chỗ cho huy hiệu nhô ra khỏi khung
@@ -17,6 +17,10 @@ SLOT_GAP = 10
 SLOT_TEXT_SIZE = 12
 VITALS_RECT = pygame.Rect(HUD_MARGIN, HEIGHT - HUD_MARGIN - 76, 236, 76)
 VITALS_BAR = (176, 20)
+MINIMAP_RECT = pygame.Rect(WIDTH - HUD_MARGIN - 172, HEIGHT - HUD_MARGIN - 130, 170, 128)
+MINIMAP_FRAME = MINIMAP_RECT.inflate(4, 4)
+ARROW_INSET = 26                # Mũi tên cách mép màn hình chừng này
+ARROW_SIZE = 30
 TRAIL_DELAY = 350               # Phần máu vừa mất đứng yên bấy lâu rồi mới tụt
 TRAIL_SPEED = 45                # Máu mỗi giây
 
@@ -52,6 +56,7 @@ SKILLS_RECT.midbottom = (WIDTH // 2, HEIGHT - 18)
 
 class Hud:
     def __init__(self):
+        self._minimap = None        # (tường, bụi cỏ, ảnh nền đã vẽ)
         self._layers = {}           # Mặt vẽ tạm cho các khung đang mờ, theo kích thước
         self.clear()
 
@@ -99,6 +104,7 @@ class Hud:
             get_counter("score", "left", "Điểm", game.score, GOLD),
             get_counter("enemies", "right", "Địch còn", TOTAL_ENEMIES - game.enemies_killed, (255, 142, 128)),
         ]
+        panels.append(("minimap", MINIMAP_FRAME, lambda surface, rect: self.draw_minimap(surface, rect.inflate(-4, -4), game)))
         if game.player.hp > 0:
             panels.append(("vitals", VITALS_RECT, lambda surface, rect: self.draw_vitals(surface, rect, game.player)))
             panels.append(("skills", SKILLS_RECT, lambda surface, rect: self.draw_skills(surface, rect, game.player)))
@@ -109,7 +115,10 @@ class Hud:
         # Chỉ tính xe nhìn thấy được: khung mờ đi vì một xe đang nấp thì sẽ lộ chỗ nấp
         tanks = visible_tanks(game.enemies) + ([game.player] if game.player.hp > 0 else [])
         areas = [get_tank_area(tank, camera) for tank in tanks]
-        for name, rect, paint in self.get_panels(game):
+        panels = self.get_panels(game)
+        for spot, angle in get_arrows(game, camera, [rect for _, rect, _ in panels]):
+            shared_sprite("enemy arrow", build_arrow).draw(screen, *spot, math.degrees(angle))
+        for name, rect, paint in panels:
             self.draw_panel(screen, name, rect, paint, rect.collidelist(areas) != -1)
         if game.player.hp > 0 and self.get_warning():
             self.draw_warning(screen)
@@ -131,6 +140,27 @@ class Hud:
         paint(layer, rect.move(-area.x, -area.y))
         layer.set_alpha(alpha)
         screen.blit(layer, area)
+
+    def draw_minimap(self, surface, rect, game):
+        """Bản đồ nhỏ. Tường và bụi cỏ vẽ sẵn một lần, mỗi khung hình chỉ vẽ phần di chuyển."""
+        if self._minimap is None or self._minimap[0] is not game.walls or self._minimap[1] is not game.bushes:
+            self._minimap = (game.walls, game.bushes, build_minimap(game.walls, game.bushes))
+        surface.blit(self._minimap[2], rect.inflate(4, 4))
+
+        camera = game.get_camera()
+        scale = MINIMAP_RECT.width / MAP_WIDTH
+        view = pygame.Rect(*to_minimap(*camera, rect), round(WIDTH * scale), round(HEIGHT * scale)).clip(rect)
+        pygame.draw.rect(surface, (226, 236, 226), view, 1)
+        for item in game.items:
+            if not item.is_dimmed():
+                spot = to_minimap(item.x, item.y, rect)
+                pygame.draw.circle(surface, WHITE, spot, 3)
+                pygame.draw.circle(surface, item.get_color(), spot, 2)
+        for enemy in visible_tanks(game.enemies): # Địch đang nấp không được hiện ở đây
+            blit_center(surface, get_enemy_dot(), to_minimap(enemy.x, enemy.y, rect))
+        if game.player.hp > 0:
+            x, y = to_minimap(game.player.x, game.player.y, rect)
+            shared_sprite("player marker", build_player_marker).draw(surface, x, y, math.degrees(game.player.angle_rad))
 
     def draw_vitals(self, surface, rect, player):
         """Bảng máu và năng lượng lớn có số."""
@@ -176,6 +206,37 @@ class Hud:
         blit_center(screen, text, center)
 
 
+def to_minimap(x, y, rect):
+    """Đổi tọa độ trong map sang điểm trên bản đồ nhỏ nằm ở rect."""
+    return (rect.x + int(x * rect.width / MAP_WIDTH), rect.y + int(y * rect.height / MAP_HEIGHT))
+
+
+def get_arrows(game, camera, panels):
+    """(vị trí, góc) của mũi tên chỉ tới những địch gần nhất nằm ngoài màn hình. Bỏ qua địch đang nấp."""
+    screen = pygame.Rect(0, 0, WIDTH, HEIGHT)
+    player = game.player
+    if player.hp <= 0:
+        return []
+    outside = [enemy for enemy in visible_tanks(game.enemies) if not screen.colliderect(get_tank_area(enemy, camera))]
+    outside.sort(key=lambda enemy: math.dist((enemy.x, enemy.y), (player.x, player.y)))
+
+    arrows = []
+    start_x, start_y = player.x - camera[0], player.y - camera[1]
+    inner = screen.inflate(-2 * ARROW_INSET, -2 * ARROW_INSET)
+    for enemy in outside[:MAX_ENEMY_ARROWS]:
+        dx, dy = enemy.x - player.x, enemy.y - player.y
+        # Đi từ xe người chơi về phía địch cho tới khi chạm mép trong của màn hình
+        reach = [((inner.right if dx > 0 else inner.left) - start_x) / dx if dx else math.inf,
+                 ((inner.bottom if dy > 0 else inner.top) - start_y) / dy if dy else math.inf]
+        x, y = start_x + dx * min(reach), start_y + dy * min(reach)
+        # Né các khung HUD theo chiều dọc
+        for panel in panels:
+            if panel.inflate(ARROW_SIZE, ARROW_SIZE).collidepoint(x, y):
+                y = panel.bottom + ARROW_SIZE * 0.6 if panel.centery < HEIGHT / 2 else panel.top - ARROW_SIZE * 0.6
+        arrows.append(((round(x), round(y)), math.atan2(dy, dx)))
+    return arrows
+
+
 def get_tank_area(tank, camera):
     """Phần màn hình mà một xe chiếm, tính cả thanh máu phía trên."""
     half = tank.size // 2
@@ -213,6 +274,52 @@ def get_slot(skill, enabled, show_icon):
     return shared_sprite(("slot", skill, enabled, show_icon), create)
 
 
+def build_minimap(walls, bushes):
+    """Khung bản đồ nhỏ cùng tường và bụi cỏ."""
+    image = rounded_box(MINIMAP_FRAME.size, 6, PANEL_COLOR, PANEL_BORDER, 1).copy()
+    inside = pygame.Rect((2, 2), MINIMAP_RECT.size)
+    pygame.draw.rect(image, (52, 76, 34, 225), inside)
+
+    def shrink(rect):
+        left, top = to_minimap(*rect.topleft, inside)
+        right, bottom = to_minimap(*rect.bottomright, inside)
+        return pygame.Rect(left, top, max(2, right - left), max(2, bottom - top))
+
+    for bush in bushes:
+        pygame.draw.ellipse(image, (98, 158, 62, 255), shrink(bush.leaf_rect))
+    for wall in walls:
+        pygame.draw.rect(image, (176, 142, 104, 255), shrink(wall.rect))
+    return image
+
+
+def get_enemy_dot():
+    """Hình thoi đỏ viền tối: khác hình với mũi nhọn xanh của người chơi."""
+    def paint(big):
+        middle = big.get_width() // 2
+        for color, reach in (((40, 0, 4), middle), ((255, 62, 58), middle - 5)):
+            pygame.draw.polygon(big, color, [(middle, middle - reach), (middle + reach, middle), (middle, middle + reach), (middle - reach, middle)])
+    return shared_sprite("enemy dot", lambda: smooth_image((9, 9), (40, 0, 4), paint))
+
+
+def build_player_marker():
+    def paint(big):
+        s = big.get_width()
+        for color, grow in (((4, 24, 34), 0), ((190, 246, 255), 0.09)):
+            pygame.draw.polygon(big, color, [(s * (1 - 1.8 * grow), s * 0.5), (s * (0.05 + grow), s * (0.05 + 1.4 * grow)),
+                                             (s * (0.22 + grow), s * 0.5), (s * (0.05 + grow), s * (0.95 - 1.4 * grow))])
+    return Sprite(smooth_image((16, 16), (4, 24, 34), paint))
+
+
+def build_arrow():
+    """Mũi tên đỏ hướng sang phải."""
+    def paint(big):
+        s = big.get_width()
+        for color, grow in (((44, 4, 6), 0), ((255, 74, 62), 0.09)):
+            pygame.draw.polygon(big, color, [(s * (0.98 - 1.6 * grow), s * 0.5), (s * (0.12 + grow), s * (0.08 + 1.5 * grow)),
+                                             (s * (0.34 + grow), s * 0.5), (s * (0.12 + grow), s * (0.92 - 1.5 * grow))])
+    return Sprite(smooth_image((ARROW_SIZE, ARROW_SIZE), (44, 4, 6), paint))
+
+
 def get_energy_badge():
     """Huy hiệu tia sét nhỏ ở góc ô: đang thiếu năng lượng."""
     def create():
@@ -229,3 +336,6 @@ def prepare():
             for show_icon in (True, False):
                 get_slot(skill, enabled, show_icon)
     get_energy_badge()
+    get_enemy_dot()
+    shared_sprite("player marker", build_player_marker)
+    shared_sprite("enemy arrow", build_arrow)

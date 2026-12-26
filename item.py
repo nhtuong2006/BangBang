@@ -26,6 +26,9 @@ class Item:
         self.spawn_time = game_clock.get_ticks()
         self.lifespan = ITEM_LIFESPAN # Item tồn tại 10 giây (10000ms) trước khi biến mất
 
+    def get_color(self):
+        return BADGES[self.item_type][0]
+
     def is_dimmed(self):
         """Đang ở nhịp mờ của lúc nhấp nháy: chỉ xảy ra khi sắp biến mất, càng về cuối càng nhanh."""
         remaining = self.spawn_time + self.lifespan - game_clock.get_ticks()

@@ -49,6 +49,7 @@ SHAKE_DAMAGE = 4
 HURT_FLASH_TIME = 450           # Viền màn hình chớp đỏ khi trúng đạn
 LOW_HP_RATIO = 0.3              # Dưới mức này viền đỏ nhịp nhẹ và thanh máu nhấp nháy
 
+MAX_ENEMY_ARROWS = 3            # Số mũi tên chỉ địch ngoài màn hình
 HUD_FADED_ALPHA = 102           # Khung HUD còn 40% khi có xe ở dưới
 HUD_FADE_SPEED = 20
 BAR_WIDTH_RATIO = 0.72          # Chiều dài thanh máu so với size xe
