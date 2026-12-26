@@ -19,6 +19,23 @@ def ask(game, state, code):
     assert game.menu.overlay and game.running and game.game_state == state
 
 
+def test_restart_from_pause(game):
+    game.tank = "scout"
+    game.start()
+    old = game.player
+    ask(game, "PAUSED", pygame.K_r)
+    key(game, pygame.K_RETURN)
+    assert game.player is old and game.game_state == "PAUSED"
+    click(game, "Chơi lại")
+    game.waves.number = 3
+    click(game, "Có")
+    assert game.game_state == "PLAYING" and game.player is not old and game.score == 0
+    assert game.player.kind.id == "scout" and game.waves.number == 1
+    # Ván bỏ dở vẫn tính kỷ lục, và ván mới chưa bị coi là đã ghi
+    assert game.storage.records[DEFAULT_DIFFICULTY] == {"score": 70, "wave": 3}
+    assert not game.is_recorded and not game.is_new_record
+
+
 def happened(game, state):
     return game.game_state == "START_MENU" if state == "PAUSED" else not game.running
 

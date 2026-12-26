@@ -170,6 +170,15 @@ class Game:
     def ask_leave(self):
         self.menu.ask("Bỏ ván này?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", self.go_to_menu)
 
+    def ask_restart(self):
+        self.menu.ask("Chơi lại từ đầu?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", self.restart)
+
+    def restart(self):
+        """Bỏ ván đang chơi dở để chơi ván mới với cùng tank và độ khó."""
+        self.tank = self.player.kind.id
+        self.record_result()
+        self.start()
+
     def ask_quit(self):
         self.menu.ask("Thoát game?", "Kỷ lục và cài đặt đã được lưu.", self.quit)
 
@@ -251,6 +260,8 @@ class Game:
                     self.resume() # Trở lại chơi
                 elif event.key == pygame.K_q:
                     self.ask_leave()
+                elif event.key == pygame.K_r:
+                    self.ask_restart()
                 elif event.key == pygame.K_h:
                     self.menu.open_guide()
 
