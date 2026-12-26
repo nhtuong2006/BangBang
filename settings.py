@@ -7,6 +7,7 @@ MAP_WIDTH = 2400
 MAP_HEIGHT = 1800
 
 FPS = 60
+MAX_FRAME_TIME = 100 # Mili giây tối đa đồng hồ game được tăng trong một khung hình
 
 # Định nghĩa màu sắc (RGB)
 BG_COLOR = (200, 220, 255)

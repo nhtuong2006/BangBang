@@ -2,6 +2,7 @@ import pygame
 import math
 import random
 from settings import *
+from game_clock import game_clock
 from bullet import Bullet, SniperBullet
 from assets import load_image
 from effects import TrackMark
@@ -20,7 +21,7 @@ class EnemyTank:
         self.max_hp = ENEMY_MAX_HP
         self.hp = self.max_hp
         
-        self.last_shot_time = pygame.time.get_ticks()
+        self.last_shot_time = game_clock.get_ticks()
         self.shoot_delay = ENEMY_SHOOT_COOLDOWN
         
         self.is_avoiding = False
@@ -49,7 +50,7 @@ class EnemyTank:
 
     # CẬP NHẬT: Thêm biến tracks_list vào hàm
     def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if self.is_avoiding and current_time > self.avoid_timer:
             self.is_avoiding = False 
 
@@ -101,7 +102,7 @@ class EnemyTank:
 
     def shoot(self, player_x, player_y, player_is_hidden):
         if player_is_hidden: return None 
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
@@ -122,7 +123,7 @@ class EnemyTank:
         pygame.draw.rect(surface, BLACK, outline_rect, 1)
 
     def draw(self, surface, player_x, player_y, offset_x, offset_y):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
         if is_actually_hidden: return 
             
@@ -145,7 +146,7 @@ class SniperEnemy(EnemyTank):
 
     # CẬP NHẬT: Thêm biến tracks_list vào hàm
     def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if self.is_avoiding and current_time > self.avoid_timer:
             self.is_avoiding = False 
 
@@ -203,7 +204,7 @@ class SniperEnemy(EnemyTank):
 
     def shoot(self, player_x, player_y, player_is_hidden):
         if player_is_hidden: return None 
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION

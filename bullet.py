@@ -1,6 +1,7 @@
 import pygame
 import math
 from settings import *
+from game_clock import game_clock
 from assets import load_image
 
 class Bullet:
@@ -48,7 +49,7 @@ class HomingBullet(Bullet):
     def move_homing(self, enemies):
         target = None
         min_dist = float('inf')
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         
         for enemy in enemies:
             is_enemy_hidden = enemy.is_hidden and (current_time > enemy.reveal_timer)

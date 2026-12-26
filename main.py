@@ -3,6 +3,7 @@ import sys
 import random
 import math
 from settings import *
+from game_clock import game_clock
 from tank import Tank
 from enemy import EnemyTank, SniperEnemy, KamikazeEnemy
 from wall import Wall
@@ -11,8 +12,6 @@ from item import Item
 from bush import Bush
 from effects import Explosion
 from assets import load_image
-
-SPAWN_ENEMY_EVENT = pygame.USEREVENT + 1
 
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
@@ -64,6 +63,8 @@ class Game:
         self.reset()
 
     def reset(self):
+        game_clock.reset()
+        self.next_spawn_time = ENEMY_SPAWN_INTERVAL
         self.score = 0
         self.enemies_spawned = 0
         self.enemies_killed = 0
@@ -105,26 +106,6 @@ class Game:
                 elif event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
                     self.game_state = "PAUSED"
 
-            elif event.type == SPAWN_ENEMY_EVENT:
-                if self.enemies_spawned < TOTAL_ENEMIES and len(self.enemies) < MAX_ENEMIES_ON_MAP:
-                    valid_position = False
-                    while not valid_position:
-                        random_x = random.randint(20, MAP_WIDTH - 20)
-                        random_y = random.randint(20, MAP_HEIGHT - 20)
-                        test_rect = pygame.Rect(random_x - 20, random_y - 20, 40, 40)
-                        collision = False
-                        for wall in self.walls:
-                            if test_rect.colliderect(wall.rect):
-                                collision = True
-                                break
-                        if not collision:
-                            valid_position = True
-
-                    enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
-                    selected_enemy_class = random.choice(enemy_types)
-                    self.enemies.append(selected_enemy_class(random_x, random_y))
-                    self.enemies_spawned += 1
-
         # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
         elif self.game_state == "PAUSED":
             if event.type == pygame.KEYDOWN:
@@ -142,11 +123,41 @@ class Game:
                     self.reset()
                     self.game_state = "PLAYING"
 
-    def update(self, keys):
-        """Cập nhật logic một khung hình (chỉ khi đang PLAYING)."""
-        if self.game_state != "PLAYING":
-            return
+    def spawn_enemy(self):
+        valid_position = False
+        while not valid_position:
+            random_x = random.randint(20, MAP_WIDTH - 20)
+            random_y = random.randint(20, MAP_HEIGHT - 20)
+            test_rect = pygame.Rect(random_x - 20, random_y - 20, 40, 40)
+            collision = False
+            for wall in self.walls:
+                if test_rect.colliderect(wall.rect):
+                    collision = True
+                    break
+            if not collision:
+                valid_position = True
 
+        enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
+        selected_enemy_class = random.choice(enemy_types)
+        self.enemies.append(selected_enemy_class(random_x, random_y))
+        self.enemies_spawned += 1
+
+    def update(self, keys, dt):
+        """Cập nhật một khung hình kéo dài dt mili giây."""
+        # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
+        if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
+            self.update_explosions(dt)
+        if self.game_state == "PLAYING":
+            game_clock.tick(dt)
+            self.update_playing(keys)
+
+    def update_explosions(self, dt):
+        for explosion in self.explosions[:]:
+            explosion.update(dt)
+            if explosion.is_finished: # Nếu đã nổ xong 8 frame
+                self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
+
+    def update_playing(self, keys):
         self.player.move(keys, self.walls, self.tracks)
 
         for track in self.tracks[:]:
@@ -154,7 +165,12 @@ class Game:
             if track.is_finished:
                 self.tracks.remove(track)
 
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
+
+        if current_time >= self.next_spawn_time:
+            self.next_spawn_time = current_time + ENEMY_SPAWN_INTERVAL
+            if self.enemies_spawned < TOTAL_ENEMIES and len(self.enemies) < MAX_ENEMIES_ON_MAP:
+                self.spawn_enemy()
 
         player_rect = pygame.Rect(self.player.x - self.player.size//2, self.player.y - self.player.size//2, self.player.size, self.player.size)
         self.player.is_hidden = False
@@ -248,12 +264,6 @@ class Game:
                         self.player.is_invincible = True
                         self.player.invincible_start_time = current_time
                     self.items.remove(item)
-
-        # --- CẬP NHẬT LOGIC HIỆU ỨNG NỔ (EXPLOSIONS) ---
-        for explosion in self.explosions[:]:
-            explosion.update() # Cho nổ chạy theo thời gian
-            if explosion.is_finished: # Nếu đã nổ xong 8 frame
-                self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
         for bullet in self.enemy_bullets[:]:
             bullet.move()
@@ -359,7 +369,7 @@ class Game:
 
             # Vẽ thanh kỹ năng (chỉ hiện khi đang sống)
             if self.game_state in ["PLAYING", "PAUSED"] and self.player.hp > 0:
-                current_time = pygame.time.get_ticks()
+                current_time = game_clock.get_ticks()
                 skills_ui = [
                     {"name": "LƯỚT", "key": "SPACE", "last_time": self.player.last_dash_time, "cooldown": self.player.dash_cooldown, "color": YELLOW},
                     {"name": "KHIÊN", "key": "E", "last_time": self.player.last_shield_time, "cooldown": self.player.shield_cooldown, "color": (255, 255, 255)},
@@ -439,16 +449,17 @@ def main():
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Game Bắn Tank 2D - Menu & Luồng Game")
     clock = pygame.time.Clock()
-    pygame.time.set_timer(SPAWN_ENEMY_EVENT, ENEMY_SPAWN_INTERVAL)
 
     game = Game(screen)
+    dt = 0
     while game.running:
         for event in pygame.event.get():
             game.handle_event(event)
-        game.update(pygame.key.get_pressed())
+        game.update(pygame.key.get_pressed(), dt)
         game.draw()
         pygame.display.flip()
-        clock.tick(FPS)
+        # Chặn trên để kéo cửa sổ (vòng lặp bị treo) không làm thời gian game nhảy vọt
+        dt = min(clock.tick(FPS), MAX_FRAME_TIME)
 
     pygame.quit()
     sys.exit()

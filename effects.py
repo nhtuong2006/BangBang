@@ -14,21 +14,21 @@ class Explosion:
         self.current_frame = 0
         # Thời gian (ms) giữa 2 frame, ví dụ 50ms cho nổ nhanh
         self.animation_speed = 50 
-        self.last_update_time = pygame.time.get_ticks()
+        self.elapsed = 0 # Thời gian đã hiện frame hiện tại
         
         # Cờ đánh dấu hiệu ứng đã kết thúc chưa
         self.is_finished = False
 
-    def update(self):
-        """Cập nhật để chuyển frame nổ theo thời gian"""
+    def update(self, dt):
+        """Chuyển frame nổ theo thời gian. Nhận dt để chạy được cả khi ván đấu đã kết thúc"""
         if self.is_finished:
             return
 
-        current_time = pygame.time.get_ticks()
-        
+        self.elapsed += dt
+
         # Nếu đã đủ thời gian chờ giữa 2 frame
-        if current_time - self.last_update_time > self.animation_speed:
-            self.last_update_time = current_time
+        if self.elapsed > self.animation_speed:
+            self.elapsed = 0
             # Chuyển sang frame tiếp theo
             self.current_frame += 1
             

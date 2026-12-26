@@ -1,5 +1,6 @@
 import pygame
 from settings import *
+from game_clock import game_clock
 
 class Item:
     def __init__(self, x, y, item_type):
@@ -9,7 +10,7 @@ class Item:
         self.size = 24
         
         # Ghi nhận thời gian lúc item vừa rơi ra
-        self.spawn_time = pygame.time.get_ticks()
+        self.spawn_time = game_clock.get_ticks()
         self.lifespan = ITEM_LIFESPAN # Item tồn tại 10 giây (10000ms) trước khi biến mất
 
     def draw(self, surface, offset_x, offset_y):

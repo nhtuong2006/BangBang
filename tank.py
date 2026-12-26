@@ -1,6 +1,7 @@
 import pygame
 import math
 from settings import *
+from game_clock import game_clock
 from bullet import Bullet, HomingBullet
 from assets import load_image
 from effects import TrackMark
@@ -49,7 +50,7 @@ class Tank:
         self.last_homing_time = -self.homing_cooldown
 
         self.normal_shoot_cooldown = NORMAL_SHOOT_COOLDOWN
-        self.last_normal_shoot_time = 0
+        self.last_normal_shoot_time = -self.normal_shoot_cooldown
         
         # Thân xe và nòng súng co giãn theo self.size
         turret_length = int(self.size * PLAYER_TURRET_LENGTH)
@@ -68,7 +69,7 @@ class Tank:
         self.track_image = load_image('track.png', (self.size, self.size))
 
     def update_skills(self, keys):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
 
         if self.is_invincible and (current_time - self.invincible_start_time >= self.invincible_duration):
             self.is_invincible = False
@@ -168,7 +169,7 @@ class Tank:
             pygame.draw.rect(self.base_image, current_color, (0, 0, self.size, self.size))
             pygame.draw.rect(self.base_image, BLACK, (0, 0, self.size, 5))
 
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
 
         body = self.base_image.copy()
@@ -196,7 +197,7 @@ class Tank:
         self.draw_status_bars(surface, offset_x, offset_y)
         
     def shoot(self):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if current_time - self.last_normal_shoot_time >= self.normal_shoot_cooldown:
             self.last_normal_shoot_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
@@ -204,7 +205,7 @@ class Tank:
         return None
 
     def shoot_spread(self):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if self.mp >= self.spread_cost and (current_time - self.last_spread_time >= self.spread_cooldown):
             self.mp -= self.spread_cost
             self.last_spread_time = current_time
@@ -218,7 +219,7 @@ class Tank:
         return []
 
     def shoot_homing(self):
-        current_time = pygame.time.get_ticks()
+        current_time = game_clock.get_ticks()
         if self.mp >= self.homing_cost and (current_time - self.last_homing_time >= self.homing_cooldown):
             self.mp -= self.homing_cost
             self.last_homing_time = current_time
