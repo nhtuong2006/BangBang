@@ -29,6 +29,7 @@ class Bullet:
     IMAGE = 'bullet.png'
     IMAGE_LENGTH = BULLET_LENGTH
     FALLBACK_COLOR = YELLOW # Màu hình tròn dự phòng khi thiếu ảnh
+    GLOW = (30, (200, 105, 35)) # Quầng sáng: (bán kính, màu)
 
     def __init__(self, x, y, angle_rad):
         self.x = x
@@ -62,6 +63,7 @@ class HomingBullet(Bullet):
     IMAGE = 'follow.png'
     IMAGE_LENGTH = HOMING_BULLET_LENGTH
     FALLBACK_COLOR = (255, 0, 255)
+    GLOW = (32, (210, 70, 90))
 
     def __init__(self, x, y, angle_rad):
         super().__init__(x, y, angle_rad)
@@ -107,3 +109,4 @@ class SniperBullet(Bullet):
     IMAGE = 'bullet_sniper.png'
     IMAGE_LENGTH = SNIPER_BULLET_LENGTH
     FALLBACK_COLOR = (0, 255, 255)
+    GLOW = (40, (40, 150, 200))

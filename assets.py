@@ -45,6 +45,18 @@ def rotate_image(image, angle_deg):
     return pygame.transform.rotozoom(image, -angle_deg, 1)
 
 
+def make_glow(radius, color):
+    """Quầng sáng tròn trên nền đen, vẽ bằng BLEND_RGB_ADD. Được cache theo bán kính và màu."""
+    def create():
+        small = pygame.Surface((64, 64), 0, 32)
+        for i in range(64):
+            for j in range(64):
+                strength = max(0.0, 1 - math.hypot(i - 31.5, j - 31.5) / 32) ** 2
+                small.set_at((i, j), [int(c * strength) for c in color])
+        return pygame.transform.smoothscale(small, (2 * radius, 2 * radius))
+    return shared_sprite(("glow", radius, tuple(color)), create)
+
+
 def make_shadow(image):
     """Bóng đen mềm viền theo hình của ảnh. Trả về (ảnh bóng, phần lề thêm ở mỗi cạnh)."""
     margin = 6
@@ -70,6 +82,7 @@ class Sprite:
         self.to_center = (width / 2 - pivot[0], height / 2 - pivot[1])
         self._rotated = {}
         self._shadows = {}
+        self._tinted = {}
 
     def draw_shadow(self, surface, x, y, angle_deg, alpha=255):
         image, left, top = self.get_rotated(angle_deg)
@@ -79,6 +92,19 @@ class Sprite:
         shadow, margin = self._shadows[key]
         shadow.set_alpha(alpha)
         surface.blit(shadow, (round(x + left - margin), round(y + top - margin)))
+
+    def draw_tinted(self, surface, x, y, angle_deg, color, alpha):
+        """Vẽ hình bóng một màu của ảnh, dùng cho chớp trắng khi trúng đạn và bóng mờ khi lướt."""
+        image, left, top = self.get_rotated(angle_deg)
+        key = (_angle_key(angle_deg), color)
+        if key not in self._tinted:
+            image.set_alpha(255)
+            tinted = image.copy()
+            tinted.fill((0, 0, 0, 255), special_flags=pygame.BLEND_RGBA_MULT)
+            tinted.fill((*color, 0), special_flags=pygame.BLEND_RGBA_ADD)
+            self._tinted[key] = tinted
+        self._tinted[key].set_alpha(alpha)
+        surface.blit(self._tinted[key], (round(x + left), round(y + top)))
 
     def get_rotated(self, angle_deg):
         """Trả về (ảnh đã xoay, độ lệch từ trục tới góc trên bên trái của ảnh)."""

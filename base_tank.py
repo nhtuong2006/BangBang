@@ -32,6 +32,8 @@ class BaseTank:
         self.is_hidden = False
         self.reveal_timer = 0
         self.last_command = Command()
+        self.recoil = 0                 # Hai giá trị chỉ để vẽ, Renderer đặt trước mỗi khung hình
+        self.hit_flash = 0
 
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20        # Cứ đi được 20 pixel thì in 1 vệt bánh xe
@@ -136,14 +138,19 @@ class BaseTank:
 
     def draw_body(self, surface, draw_x, draw_y, alpha=255):
         self.body_sprite.draw(surface, draw_x, draw_y, self.body_angle, alpha)
+        if self.hit_flash:
+            self.body_sprite.draw_tinted(surface, draw_x, draw_y, self.body_angle, WHITE, self.hit_flash)
 
     def draw_turret(self, surface, draw_x, draw_y, alpha=255):
         pivot_x, pivot_y = self.get_turret_pivot()
-        x, y = draw_x + pivot_x - self.x, draw_y + pivot_y - self.y
+        x = draw_x + pivot_x - self.x - math.cos(self.angle_rad) * self.recoil
+        y = draw_y + pivot_y - self.y - math.sin(self.angle_rad) * self.recoil
         angle_deg = math.degrees(self.angle_rad)
         shadow_x, shadow_y = TURRET_SHADOW_OFFSET
         self.turret_sprite.draw_shadow(surface, x + shadow_x, y + shadow_y, angle_deg, alpha)
         self.turret_sprite.draw(surface, x, y, angle_deg, alpha)
+        if self.hit_flash:
+            self.turret_sprite.draw_tinted(surface, x, y, angle_deg, WHITE, self.hit_flash)
 
     def draw_shadow(self, surface, offset_x, offset_y):
         """Bóng của thân xe trên mặt đất. Bóng tháp pháo đổ lên thân nên vẽ cùng tháp pháo."""

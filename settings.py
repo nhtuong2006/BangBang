@@ -32,6 +32,16 @@ BUSH_FADE_SPEED = 20
 CONCEALED_PLAYER_ALPHA = 215    # Xe người chơi trong suốt chừng này khi đang tàng hình
 VIGNETTE_ALPHA = 120            # Độ tối ở bốn góc màn hình
 
+EXPLOSION_SIZE = 170
+MAX_PARTICLES = 250             # Tổng số hạt (khói, mảnh vỡ, tia lửa) cùng lúc
+MAX_SCORCHES = 16               # Số vết cháy xém trên đất
+SCORCH_DURATION = 12000
+RECOIL_DISTANCE = 7             # Nòng giật lùi tối đa khi bắn
+SHIELD_RADIUS = 62
+SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
+SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
+SHAKE_DAMAGE = 4
+
 # ==========================================
 # CÂN BẰNG GAME (thời gian: mili giây, tốc độ: pixel/khung hình)
 # ==========================================

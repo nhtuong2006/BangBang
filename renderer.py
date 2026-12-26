@@ -6,10 +6,14 @@ Chỉ đọc trạng thái của Game, không thay đổi gì ảnh hưởng t�
 import math
 import random
 import pygame
+import fx as effects
 from settings import *
-from assets import load_image, make_shadow, shared_sprite
+from assets import load_image, make_glow, make_shadow, shared_sprite
 
 GROUND_SEED = 2024
+ITEM_GLOW = {"HP": (40, 170, 60), "MP": (30, 110, 210), "STAR": (200, 150, 30)}
+# Độ sáng của quầng lửa theo từng khung ảnh nổ
+EXPLOSION_GLOW = (0.7, 1.0, 0.95, 0.8, 0.6, 0.4, 0.22, 0.1)
 
 
 class Renderer:
@@ -22,18 +26,33 @@ class Renderer:
         """Dựng sẵn các ảnh lớn trước khi vào trận để không bị khựng ở khung hình đầu tiên."""
         shared_sprite("ground", build_ground)
         shared_sprite("vignette", build_vignette)
+        shared_sprite("shield", build_shield)
+        shared_sprite("aura", build_aura)
+        for frame in range(len(EXPLOSION_GLOW)):
+            make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
+        effects.prepare()
         if self.shadow_walls is not walls:
             self.shadow_walls = walls
             self.wall_shadows = build_wall_shadows(walls)
 
     def draw(self, game):
-        self.prepare(game.walls)
+        if self.shadow_walls is not game.walls:
+            self.prepare(game.walls)
         screen = self.screen
         # Làm tròn camera một lần để mọi vật trượt cùng nhau, không rung lệch từng pixel
-        camera_x, camera_y = (round(value) for value in game.get_camera())
+        # Rung chỉ dời hình, không đụng tới game.get_camera() mà chuột dùng để ngắm
+        fx = game.fx
+        shake_x, shake_y = 0, 0
+        camera_x, camera_y = game.get_camera()
+        camera_x = round(max(0, min(camera_x + shake_x, MAP_WIDTH - WIDTH)))
+        camera_y = round(max(0, min(camera_y + shake_y, MAP_HEIGHT - HEIGHT)))
         view = pygame.Rect(camera_x, camera_y, WIDTH, HEIGHT)
         visible_enemies = [enemy for enemy in game.enemies if not enemy.is_concealed()]
-        tanks = visible_enemies + ([game.player] if game.player.hp > 0 else [])
+        player = game.player
+        tanks = visible_enemies + ([player] if player.hp > 0 else [])
+        for tank in tanks:
+            tank.recoil = fx.get_recoil(tank)
+            tank.hit_flash = fx.get_hit_flash(tank)
 
         # 1. Nền và vệt bánh
         screen.blit(shared_sprite("ground", build_ground), (0, 0), view)
@@ -64,18 +83,41 @@ class Renderer:
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
         for bullet in game.player_bullets + game.enemy_bullets:
             bullet.draw(screen, camera_x, camera_y)
+        fx.draw_flashes(screen, camera_x, camera_y)
         for explosion in game.explosions:
             explosion.draw(screen, camera_x, camera_y)
+        fx.draw_particles(screen, camera_x, camera_y)
 
         # 4. Không khí chung và thanh máu
         screen.blit(shared_sprite("vignette", build_vignette), (0, 0))
         for tank in tanks:
             tank.draw_bars(screen, camera_x, camera_y)
 
+    def add_glow(self, x, y, radius, color):
+        self.screen.blit(make_glow(radius, color), (round(x - radius), round(y - radius)), special_flags=pygame.BLEND_RGB_ADD)
+
+    def draw_shield(self, x, y, time):
+        """Bong bóng xanh trong suốt, sáng tối nhịp nhàng."""
+        bubble = shared_sprite("shield", build_shield)
+        bubble.set_alpha(int(225 + 30 * math.sin(time / 130)))
+        self.screen.blit(bubble, bubble.get_rect(center=(round(x), round(y))))
+
+    def draw_invincible_aura(self, x, y, time):
+        """Quầng vàng nhấp nháy quanh xe."""
+        pulse = 0.5 + 0.5 * math.sin(time / 90)
+        aura = shared_sprite("aura", build_aura)
+        aura.set_alpha(int(120 + 135 * pulse))
+        self.screen.blit(aura, aura.get_rect(center=(round(x), round(y))))
+
 
 # ----------------------------------------------------------------------
 # Dựng sẵn một lần
 # ----------------------------------------------------------------------
+def explosion_glow_color(frame):
+    strength = EXPLOSION_GLOW[min(frame, len(EXPLOSION_GLOW) - 1)]
+    return (int(255 * strength), int(140 * strength), int(35 * strength))
+
+
 def build_ground():
     """Toàn bộ mặt đất của bản đồ: gạch cỏ, rồi rải mảng màu, đất, sỏi, hoa theo seed cố định."""
     ground = pygame.Surface((MAP_WIDTH, MAP_HEIGHT)).convert()
@@ -158,6 +200,33 @@ def _make_flower(petal):
         pygame.draw.circle(big, petal, center, 11)
     pygame.draw.circle(big, (232, 160, 44), (33, 33), 8)
     return pygame.transform.smoothscale(big, (11, 11))
+
+
+def build_shield():
+    """Vẽ to gấp 3 rồi thu nhỏ: gần trong suốt ở giữa, đậm dần ra viền, có vệt sáng phía trên trái."""
+    radius = SHIELD_RADIUS * 3
+    size = 2 * radius + 12
+    big = pygame.Surface((size, size), pygame.SRCALPHA)
+    center = (size // 2, size // 2)
+    for r in range(radius, 0, -3):
+        edge = r / radius
+        pygame.draw.circle(big, (90, 190, 255, int(26 + 105 * edge ** 5)), center, r)
+    pygame.draw.circle(big, (205, 242, 255, 235), center, radius, 7)
+    inner = pygame.Rect(0, 0, int(radius * 1.62), int(radius * 1.62))
+    inner.center = center
+    pygame.draw.arc(big, (255, 255, 255, 190), inner, math.radians(108), math.radians(162), 10)
+    return pygame.transform.smoothscale(big, (size // 3, size // 3))
+
+
+def build_aura():
+    size = 64
+    small = pygame.Surface((size, size), pygame.SRCALPHA)
+    for i in range(size):
+        for j in range(size):
+            distance = math.hypot(i - size / 2 + 0.5, j - size / 2 + 0.5) / (size / 2)
+            ring = max(0.0, 1 - abs(distance - 0.62) / 0.38)
+            small.set_at((i, j), (255, 214, 70, int(215 * ring ** 1.4)))
+    return pygame.transform.smoothscale(small, (170, 170))
 
 
 def build_vignette():

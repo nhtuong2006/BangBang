@@ -11,6 +11,7 @@ from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
+from fx import Effects
 from ai import BotBrain, World
 from pathfinding import NavMap
 from player_input import PlayerInput
@@ -56,6 +57,7 @@ class Game:
     def __init__(self, screen, rng=None):
         self.screen = screen
         self.renderer = Renderer(screen)
+        self.fx = Effects()
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
         self.font = pygame.font.SysFont('tahoma', 36)
@@ -89,6 +91,7 @@ class Game:
         self.items = []
         self.explosions = []
         self.tracks = []
+        self.fx.clear()
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -175,6 +178,7 @@ class Game:
         # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
         if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
             self.update_explosions(dt)
+            self.fx.update(dt)
         if self.game_state == "PLAYING":
             game_clock.tick(dt)
             self.update_playing(command)
@@ -189,6 +193,7 @@ class Game:
         if player.hp <= 0 or player.is_shielded or player.is_invincible:
             return
         player.hp = max(0, player.hp - amount)
+        self.fx.tank_hit(player)
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
 
@@ -199,7 +204,10 @@ class Game:
                 self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
     def update_playing(self, command):
-        self.player_bullets.extend(self.player.update(command, self.walls, self.tracks))
+        new_bullets = self.player.update(command, self.walls, self.tracks)
+        self.player_bullets.extend(new_bullets)
+        if new_bullets: # Bắn chùm cũng chỉ chớp lửa một lần
+            self.fx.shot(self.player, new_bullets[0])
 
         for track in self.tracks[:]:
             track.update()
@@ -243,7 +251,10 @@ class Game:
                 enemy.controller = BotBrain(enemy, self.rng, difficulty)
                 enemy.shoot_delay = difficulty["shoot_cooldown"]
             enemy_command = enemy.controller.think(world)
-            self.enemy_bullets.extend(enemy.update(enemy_command, self.walls, self.tracks))
+            new_bullets = enemy.update(enemy_command, self.walls, self.tracks)
+            self.enemy_bullets.extend(new_bullets)
+            if new_bullets:
+                self.fx.shot(enemy, new_bullets[0])
 
             if isinstance(enemy, KamikazeEnemy):
                 dist_to_player = math.hypot(self.player.x - enemy.x, self.player.y - enemy.y)
@@ -267,6 +278,7 @@ class Game:
                 distance = math.hypot(bullet.x - enemy.x, bullet.y - enemy.y)
                 if distance < (enemy.size // 2) + bullet.radius:
                     enemy.hp -= PLAYER_BULLET_DAMAGE
+                    self.fx.tank_hit(enemy)
                     hit_something = True
                     if enemy.controller:
                         enemy.controller.on_hit(bullet, current_time)
@@ -280,7 +292,10 @@ class Game:
                         self.enemies_killed += 1
                     break
 
-            if hit_something or bullet.is_blocked(self.walls):
+            if hit_something:
+                self.player_bullets.remove(bullet)
+            elif bullet.is_blocked(self.walls):
+                self.fx.wall_hit(bullet, self.walls)
                 self.player_bullets.remove(bullet)
 
         for item in self.items[:]:
@@ -310,7 +325,10 @@ class Game:
                 else:
                     self.damage_player(ENEMY_BULLET_DAMAGE)
 
-            if hit_something or bullet.is_blocked(self.walls):
+            if hit_something:
+                self.enemy_bullets.remove(bullet)
+            elif bullet.is_blocked(self.walls):
+                self.fx.wall_hit(bullet, self.walls)
                 self.enemy_bullets.remove(bullet)
 
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
