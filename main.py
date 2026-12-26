@@ -67,7 +67,7 @@ class Game:
         self.title_font = pygame.font.SysFont('tahoma', 100, bold=True) # Font siêu to cho tên game
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
-        self.explosion_frames = [load_image(f'explosion{i}.png', (100, 100)) for i in range(1, 9)]
+        self.explosion_frames = [load_image(f'explosion{i}.png', (EXPLOSION_SIZE, EXPLOSION_SIZE)) for i in range(1, 9)]
         if None in self.explosion_frames:
             self.explosion_frames = None
 
@@ -184,6 +184,7 @@ class Game:
             self.update_playing(command)
 
     def add_explosion(self, x, y):
+        self.fx.explosion(x, y)
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
             self.explosions.append(Explosion(x, y, self.explosion_frames))
 

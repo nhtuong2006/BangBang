@@ -58,6 +58,7 @@ class Renderer:
         screen.blit(shared_sprite("ground", build_ground), (0, 0), view)
         for track in game.tracks:
             track.draw(screen, camera_x, camera_y)
+        fx.draw_scorches(screen, camera_x, camera_y)
 
         # 2. Bóng đổ xuống đất
         for image, rect in self.wall_shadows:
