@@ -162,7 +162,7 @@ KAMIKAZE_BOOST_RANGE = 250      # Bắt đầu lao vào khi còn dưới khoản
 BOSS_NAME = "TRÙM THIẾT GIÁP"
 BOSS_SIZE = 160
 BOSS_SPEED = 0.9
-BOSS_MAX_HP = 400
+BOSS_MAX_HP = 900
 BOSS_SCORE = 100
 BOSS_ATTACK_RANGE = 450         # Còn phải nằm trọn trong khung nhìn mới được ra đòn
 BOSS_KEEP_DISTANCE = (0, 300)   # Không bao giờ lùi; đứng chỗ nào trong tầm này cũng bắn tới được
@@ -208,7 +208,7 @@ WAVE_HEAL = 25                  # Máu hồi khi xong một đợt, năng lượ
 # max_enemies: số địch tối đa trên map cùng lúc
 DIFFICULTIES = {
     "Dễ": {"reaction": 700, "aim_error": 12, "shoot_cooldown": 2400, "damage": 0.6, "max_enemies": 5},
-    "Vừa": {"reaction": 250, "aim_error": 4, "shoot_cooldown": 900, "damage": 1.0, "max_enemies": 7},
+    "Vừa": {"reaction": 350, "aim_error": 7, "shoot_cooldown": 1500, "damage": 1.0, "max_enemies": 6},
     "Khó": {"reaction": 150, "aim_error": 3, "shoot_cooldown": 750, "damage": 1.3, "max_enemies": 9},
 }
 DEFAULT_DIFFICULTY = "Vừa"

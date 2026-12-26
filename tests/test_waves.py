@@ -123,6 +123,15 @@ def test_break_heals_refills_and_clears_enemy_bullets(game):
     assert game.enemy_bullets == [] and len(game.items) == 1
 
 
+def test_heal_text_does_not_cover_the_break_banner(game):
+    import hud
+    game.player.hp = 40
+    clear_wave(game)
+    text = next(popup for popup in game.fx.popups if "máu" in popup.text)
+    screen_y = text.y - game.get_camera()[1]
+    assert screen_y - 46 - text.size > hud.BANNER_Y + 62 + 20 # Bay lên cao nhất 46px vẫn ở dưới dòng đếm ngược
+
+
 def test_break_never_overheals(game):
     game.player.hp = PLAYER_MAX_HP - 5
     clear_wave(game)
@@ -188,7 +197,7 @@ def test_damage_depends_on_difficulty(game, name, expected):
 def test_levels_get_harder():
     levels = list(DIFFICULTIES.values())
     assert [level["damage"] for level in levels] == [0.6, 1.0, 1.3]
-    assert [level["max_enemies"] for level in levels] == [5, 7, 9]
+    assert [level["max_enemies"] for level in levels] == [5, 6, 9]
 
 
 # --- Hiển thị ---

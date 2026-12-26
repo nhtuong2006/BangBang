@@ -176,12 +176,15 @@ def test_player_can_slip_between_bullets_at_300px(arena, name):
     assert dodge_exists(add_boss(arena), name, 300)
 
 
-def test_standing_inside_the_boss_is_not_safe(arena):
-    boss = add_boss(arena, 5, 5)
-    arena.player.hp = 10 ** 6
-    next_attack(arena, boss)
-    step(arena, 30)
-    assert arena.player.hp < 10 ** 6
+@pytest.mark.parametrize("name", list(DIFFICULTIES))
+@pytest.mark.parametrize("offset", [(5, 5), (0, 0), (-12, 3), (30, -20), (0, 60)])
+def test_standing_inside_the_boss_is_not_safe(arena, name, offset):
+    arena.difficulty = name
+    boss = add_boss(arena, *offset)
+    for attack in ("fan", "ring"): # Đạn có thể trúng hết ngay khi vừa bắn nên xét lượng máu, không chờ thấy đạn
+        before = arena.player.hp
+        run_until(arena, lambda: boss.attack != attack, 6000)
+        assert arena.player.hp < before
 
 
 def test_attack_is_cancelled_when_boss_leaves_the_screen(arena):
