@@ -9,17 +9,18 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pygame
 import pytest
 
+from player_input import held_command
 from settings import WIDTH, HEIGHT
 
 
-class Keys:
-    """Giả lập kết quả của pygame.key.get_pressed()."""
-
-    def __init__(self, *pressed):
-        self.pressed = set(pressed)
-
+class _Held(set):
     def __getitem__(self, key):
-        return key in self.pressed
+        return key in self
+
+
+def Keys(*pressed, firing=False):
+    """Lệnh của người chơi khi đang giữ các phím này, đi qua đúng bộ đổi phím của game."""
+    return held_command(_Held(pressed), firing)
 
 
 @pytest.fixture(scope="session")

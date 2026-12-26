@@ -2,6 +2,7 @@ import math
 
 import pytest
 
+from command import Command
 from conftest import Keys
 from enemy import EnemyTank, SniperEnemy
 from settings import *
@@ -14,13 +15,13 @@ def test_holding_mouse_fires_at_cooldown_rate(game):
     fired = 0
     for _ in range(NORMAL_SHOOT_COOLDOWN * 3 // 10):  # 3 lần hồi chiêu, mỗi khung hình 10ms
         before = len(game.player_bullets)
-        game.update(Keys(), 10, firing=True)
+        game.update(Keys(firing=True), 10)
         fired += len(game.player_bullets) - before
     assert fired == 3
 
 
 def test_not_holding_mouse_does_not_fire(game):
-    game.update(Keys(), 16, firing=False)
+    game.update(Keys(firing=False), 16)
     assert game.player_bullets == []
 
 
@@ -41,7 +42,7 @@ def test_player_bullet_starts_at_muzzle(screen, angle_deg):
 def test_enemy_bullet_starts_at_muzzle(screen, enemy_type, muzzle):
     enemy = enemy_type(1000, 1000)
     enemy.last_shot_time = float("-inf")
-    assert enemy.shoot(1400, 1000, False).x == pytest.approx(1000 + muzzle)
+    assert enemy.update(Command(aim=0, fire=True), [], [])[0].x == pytest.approx(1000 + muzzle)
 
 
 @pytest.mark.parametrize("wall_thickness", [10, 80])
@@ -54,7 +55,7 @@ def test_bullet_never_passes_wall_touching_the_tank(game, angle_deg, wall_thickn
     target.speed = 0
     game.enemies = [target]
     game.player.angle_rad = math.radians(angle_deg)
-    game.update(Keys(), 16, firing=True)
+    game.update(Keys(firing=True), 16)
     for _ in range(300):
         assert all(b.x < wall.rect.left for b in game.player_bullets)
         game.update(Keys(), 0)
@@ -66,7 +67,7 @@ def test_enemy_bullet_does_not_start_inside_wall(screen):
     wall = Wall(1050, 0, 80, MAP_HEIGHT)
     enemy = EnemyTank(1000, 1000)
     enemy.last_shot_time = float("-inf")
-    bullet = enemy.shoot(1400, 1000, False, [wall])
+    bullet = enemy.update(Command(aim=0, fire=True), [wall], [])[0]
     assert bullet.x + bullet.radius <= wall.rect.left
 
 

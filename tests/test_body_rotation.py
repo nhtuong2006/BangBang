@@ -1,6 +1,7 @@
 import pygame
 import pytest
 
+from command import Command
 from conftest import Keys
 from effects import rotate_body, turn_towards
 from enemy import EnemyTank
@@ -29,7 +30,7 @@ def test_body_keeps_direction_when_stopped(screen):
 def test_enemy_body_faces_movement(screen):
     enemy = EnemyTank(1000, 1000)
     for _ in range(60):
-        enemy.move_towards_player(1000, 1700, [], False, [])
+        enemy.move(Command(0, 1), [], [])
     assert enemy.body_angle % 360 == pytest.approx(90)
 
 

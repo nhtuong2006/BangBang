@@ -1,155 +1,43 @@
 import pygame
-import math
-import random
 from settings import *
 from game_clock import game_clock
-from bullet import Bullet, SniperBullet, muzzle_position
-from assets import load_image
-from effects import TrackMark, rotate_body, turn_towards
+from base_tank import BaseTank
+from bullet import Bullet, SniperBullet
 
-class EnemyTank:
-    # Lớp con chỉ cần đổi các giá trị này
-    SIZE = ENEMY_SIZE
-    SPEED = ENEMY_SPEED
+class EnemyTank(BaseTank):
     BODY_IMAGE = 'enemy_body.png'
-    TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3) # (dài, rộng) theo SIZE
+    TURRET_IMAGE = 'enemy_turret.png'
+    TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3)
     BULLET_CLASS = Bullet
     STOP_DISTANCE = 0 # Đứng lại để bắn khi cách người chơi dưới mức này
 
     def __init__(self, x, y):
-        self.x = x
-        self.y = y
-        self.speed = self.SPEED
-        self.size = self.SIZE
-        self.max_hp = ENEMY_MAX_HP
-        self.hp = self.max_hp
-        
+        super().__init__(x, y)
         self.last_shot_time = game_clock.get_ticks()
         self.shoot_delay = ENEMY_SHOOT_COOLDOWN
-        
-        self.is_avoiding = False
-        self.avoid_timer = 0
-        self.avoid_angle = 0
-        self.is_hidden = False
-        self.reveal_timer = 0
-        
-        self.body_angle = -90 # Hướng thân xe theo độ, ban đầu hướng lên
-        self.last_track_pos = (self.x, self.y)
-        self.track_distance = 20
-        self.track_image = load_image('track.png', (self.size, self.size))
+        self.controller = None # Nguồn ra lệnh, Game sẽ gắn vào
 
-        self.base_image = load_image(self.BODY_IMAGE, (self.size, self.size))
-        if self.base_image is None:
-            self.base_image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
-            self.base_image.fill(BLUE)
-        self.original_turret = self.load_turret()
-
-    def load_turret(self):
-        length = int(self.size * self.TURRET_SCALE[0])
-        turret = load_image('enemy_turret.png', (length, int(self.size * self.TURRET_SCALE[1])))
-        if turret is None:
-            turret = pygame.Surface((length, 10), pygame.SRCALPHA)
-            turret.fill(RED)
-        return turret
-
-    # CẬP NHẬT: Thêm biến tracks_list vào hàm
-    def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
+    def fire(self, command, walls):
         current_time = game_clock.get_ticks()
-        if self.is_avoiding and current_time > self.avoid_timer:
-            self.is_avoiding = False 
+        if not command.fire or current_time - self.last_shot_time <= self.shoot_delay:
+            return []
+        return [self.shoot(command, walls)]
 
-        if player_is_hidden and not self.is_avoiding:
-            self.is_avoiding = True
-            self.avoid_timer = current_time + 2000 
-            self.avoid_angle = random.uniform(0, 2 * math.pi)
-
-        if self.is_avoiding:
-            dx = math.cos(self.avoid_angle) * self.speed
-            dy = math.sin(self.avoid_angle) * self.speed
-        elif math.hypot(player_x - self.x, player_y - self.y) < self.STOP_DISTANCE:
-            dx = 0
-            dy = 0
-        else:
-            angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            dx = math.cos(angle_rad) * self.speed
-            dy = math.sin(angle_rad) * self.speed
-
-        half_size = self.size // 2
-        hit_wall = False
-        old_x, old_y = self.x, self.y
-
-        self.x = max(half_size, min(self.x + dx, MAP_WIDTH - half_size))
-        rect_x = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
-        for wall in walls:
-            if rect_x.colliderect(wall.rect):
-                self.x = old_x
-                hit_wall = True
-                break
-
-        self.y = max(half_size, min(self.y + dy, MAP_HEIGHT - half_size))
-        rect_y = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
-        for wall in walls:
-            if rect_y.colliderect(wall.rect):
-                self.y = old_y
-                hit_wall = True
-                break
-
-        if hit_wall and not self.is_avoiding:
-            self.is_avoiding = True
-            self.avoid_timer = current_time + 1000 
-            self.avoid_angle = random.uniform(0, 2 * math.pi) 
-            
-        # --- CẬP NHẬT: LOGIC TẠO VỆT BÁNH XE CHO ĐỊCH ---
-        if dx != 0 or dy != 0:
-            self.body_angle = turn_towards(self.body_angle, math.degrees(math.atan2(dy, dx)), BODY_TURN_SPEED)
-            dist = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
-            if dist >= self.track_distance and self.track_image:
-                move_angle_rad = math.atan2(dy, dx)
-                move_angle_deg = math.degrees(move_angle_rad)
-                tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
-                self.last_track_pos = (self.x, self.y)
-
-    def shoot(self, player_x, player_y, player_is_hidden, walls=()):
-        if player_is_hidden: return None 
+    def shoot(self, command, walls):
         current_time = game_clock.get_ticks()
-        if current_time - self.last_shot_time > self.shoot_delay:
-            self.last_shot_time = current_time
-            self.reveal_timer = current_time + REVEAL_DURATION
-            angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            # Khi áp sát, đầu nòng có thể vượt quá người chơi: không để đạn xuất hiện ở phía sau họ
-            muzzle_length = min(self.size * self.TURRET_SCALE[0] / 2, math.hypot(player_x - self.x, player_y - self.y))
-            x, y = muzzle_position(self.x, self.y, angle_rad, muzzle_length, walls)
-            return self.BULLET_CLASS(x, y, angle_rad)
-        return None
+        self.last_shot_time = current_time
+        self.reveal_timer = current_time + REVEAL_DURATION
+        # Khi áp sát, đầu nòng có thể vượt quá người chơi: không để đạn xuất hiện ở phía sau họ
+        x, y = self.get_muzzle(walls, command.aim_distance)
+        return self.BULLET_CLASS(x, y, self.angle_rad)
 
-    def draw_health_bar(self, surface, offset_x, offset_y):
-        bar_width = self.size
-        bar_height = 5
-        fill = (self.hp / self.max_hp) * bar_width
+    def draw(self, surface, offset_x, offset_y):
+        if self.is_concealed(): return
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        outline_rect = pygame.Rect(draw_x - self.size//2, draw_y - self.size//2 - 15, bar_width, bar_height)
-        fill_rect = pygame.Rect(draw_x - self.size//2, draw_y - self.size//2 - 15, fill, bar_height)
-        pygame.draw.rect(surface, RED, outline_rect)
-        pygame.draw.rect(surface, YELLOW, fill_rect) 
-        pygame.draw.rect(surface, BLACK, outline_rect, 1)
-
-    def draw(self, surface, player_x, player_y, offset_x, offset_y):
-        current_time = game_clock.get_ticks()
-        is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
-        if is_actually_hidden: return 
-            
-        draw_x = self.x - offset_x
-        draw_y = self.y - offset_y
-        body = rotate_body(self.base_image, self.body_angle)
-        surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
-
-        angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-        angle_deg = math.degrees(angle_rad)
-        rotated_turret = pygame.transform.rotate(self.original_turret, -angle_deg)
-        turret_rect = rotated_turret.get_rect(center=(draw_x, draw_y))
-        surface.blit(rotated_turret, turret_rect)
-        self.draw_health_bar(surface, offset_x, offset_y)
+        self.draw_body(surface, draw_x, draw_y)
+        self.draw_turret(surface, draw_x, draw_y)
+        self.draw_bar(surface, draw_x, draw_y, 15, self.hp / self.max_hp, YELLOW, RED)
 
 class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE
@@ -166,5 +54,5 @@ class KamikazeEnemy(EnemyTank):
     def load_turret(self):
         return pygame.Surface((0, 0), pygame.SRCALPHA) # Xe cảm tử không có nòng súng
 
-    def shoot(self, player_x, player_y, player_is_hidden, walls=()):
-        return None
+    def fire(self, command, walls):
+        return []

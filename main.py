@@ -11,6 +11,8 @@ from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
+from ai import ChaseBrain, World
+from player_input import PlayerInput
 from assets import load_image
 
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
@@ -91,19 +93,9 @@ class Game:
 
         # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
         elif self.game_state == "PLAYING":
-            if event.type == pygame.MOUSEBUTTONDOWN:
-                if event.button == 1:
-                    self.fire_normal()
-                elif event.button == 3:
-                    h_bullet = self.player.shoot_homing(self.walls)
-                    if h_bullet: self.player_bullets.append(h_bullet)
-
-            elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_q:
-                    spread_bullets = self.player.shoot_spread(self.walls)
-                    if spread_bullets: self.player_bullets.extend(spread_bullets)
-                elif event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
-                    self.game_state = "PAUSED"
+            # Các phím điều khiển xe do PlayerInput xử lý
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
+                self.game_state = "PAUSED"
 
         # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
         elif self.game_state == "PAUSED":
@@ -121,10 +113,6 @@ class Game:
                 elif event.key == pygame.K_r:
                     self.reset()
                     self.game_state = "PLAYING"
-
-    def fire_normal(self):
-        new_bullet = self.player.shoot(self.walls)
-        if new_bullet: self.player_bullets.append(new_bullet)
 
     def spawn_enemy(self):
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
@@ -146,14 +134,14 @@ class Game:
             if not any(rect.colliderect(wall.rect) for wall in self.walls):
                 return x, y
 
-    def update(self, keys, dt, firing=False):
-        """Cập nhật một khung hình kéo dài dt mili giây. firing: đang giữ chuột trái."""
+    def update(self, command, dt):
+        """Cập nhật một khung hình kéo dài dt mili giây. command: lệnh của người chơi."""
         # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
         if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
             self.update_explosions(dt)
         if self.game_state == "PLAYING":
             game_clock.tick(dt)
-            self.update_playing(keys, firing)
+            self.update_playing(command)
 
     def add_explosion(self, x, y):
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
@@ -174,10 +162,8 @@ class Game:
             if explosion.is_finished: # Nếu đã nổ xong 8 frame
                 self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
-    def update_playing(self, keys, firing):
-        self.player.move(keys, self.walls, self.tracks)
-        if firing:
-            self.fire_normal() # Tốc độ bắn do hồi chiêu trong shoot() quyết định
+    def update_playing(self, command):
+        self.player_bullets.extend(self.player.update(command, self.walls, self.tracks))
 
         for track in self.tracks[:]:
             track.update()
@@ -191,7 +177,7 @@ class Game:
             if self.enemies_spawned < TOTAL_ENEMIES and len(self.enemies) < MAX_ENEMIES_ON_MAP:
                 self.spawn_enemy()
 
-        player_rect = pygame.Rect(self.player.x - self.player.size//2, self.player.y - self.player.size//2, self.player.size, self.player.size)
+        player_rect = self.player.get_rect()
         self.player.is_hidden = False
         for bush in self.bushes:
             # Thu nhỏ hitbox bụi cỏ lại thật sâu (trừ đi 140 hoặc 160 pixel tùy ảnh của bạn)
@@ -202,7 +188,7 @@ class Game:
                 self.player.is_hidden = True
                 break
 
-        is_actually_hidden = self.player.is_hidden and (current_time > self.player.reveal_timer)
+        world = World(self.player, self.walls, current_time)
 
         for enemy in self.enemies[:]:
             enemy.is_hidden = False
@@ -214,10 +200,10 @@ class Game:
                     enemy.is_hidden = True
                     break
 
-            enemy.move_towards_player(self.player.x, self.player.y, self.walls, is_actually_hidden, self.tracks)
-            new_bullet = enemy.shoot(self.player.x, self.player.y, is_actually_hidden, self.walls)
-            if new_bullet:
-                self.enemy_bullets.append(new_bullet)
+            if enemy.controller is None:
+                enemy.controller = ChaseBrain(enemy, random)
+            enemy_command = enemy.controller.think(world)
+            self.enemy_bullets.extend(enemy.update(enemy_command, self.walls, self.tracks))
 
             if isinstance(enemy, KamikazeEnemy):
                 dist_to_player = math.hypot(self.player.x - enemy.x, self.player.y - enemy.y)
@@ -289,6 +275,12 @@ class Game:
         elif self.enemies_killed >= TOTAL_ENEMIES:
             self.game_state = "VICTORY"
 
+    def get_camera(self):
+        """Tọa độ góc trên bên trái của khung nhìn, luôn nằm trong map."""
+        camera_x = max(0, min(self.player.x - WIDTH // 2, MAP_WIDTH - WIDTH))
+        camera_y = max(0, min(self.player.y - HEIGHT // 2, MAP_HEIGHT - HEIGHT))
+        return camera_x, camera_y
+
     def draw(self):
         screen = self.screen
         if self.game_state == "START_MENU":
@@ -308,10 +300,7 @@ class Game:
 
         else:
             # Nếu đang ở các trạng thái khác (PLAYING, PAUSED, GAME_OVER), vẽ thế giới game làm nền
-            camera_x = self.player.x - WIDTH // 2
-            camera_y = self.player.y - HEIGHT // 2
-            camera_x = max(0, min(camera_x, MAP_WIDTH - WIDTH))
-            camera_y = max(0, min(camera_y, MAP_HEIGHT - HEIGHT))
+            camera_x, camera_y = self.get_camera()
 
             # ==========================================
             # CẬP NHẬT MỚI: VẼ MẶT ĐẤT LÓT GẠCH
@@ -345,7 +334,7 @@ class Game:
             for wall in self.walls: wall.draw(screen, camera_x, camera_y)
             for bush in self.bushes: bush.draw(screen, camera_x, camera_y)
             for item in self.items: item.draw(screen, camera_x, camera_y)
-            for enemy in self.enemies: enemy.draw(screen, self.player.x, self.player.y, camera_x, camera_y)
+            for enemy in self.enemies: enemy.draw(screen, camera_x, camera_y)
 
             if self.player.hp > 0: self.player.draw(screen, camera_x, camera_y)
 
@@ -446,11 +435,14 @@ def main():
     clock = pygame.time.Clock()
 
     game = Game(screen)
+    player_input = PlayerInput()
     dt = 0
     while game.running:
         for event in pygame.event.get():
             game.handle_event(event)
-        game.update(pygame.key.get_pressed(), dt, firing=pygame.mouse.get_pressed()[0])
+            if game.game_state == "PLAYING":
+                player_input.handle_event(event)
+        game.update(player_input.get_command(game.player, game.get_camera()), dt)
         game.draw()
         pygame.display.flip()
         # Chặn trên để kéo cửa sổ (vòng lặp bị treo) không làm thời gian game nhảy vọt

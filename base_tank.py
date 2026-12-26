@@ -1,0 +1,133 @@
+"""Phần chung của mọi chiếc tank: di chuyển, va chạm, vệt bánh xe, ngắm bắn và vẽ thân xe."""
+import math
+import pygame
+from settings import *
+from game_clock import game_clock
+from bullet import muzzle_position
+from assets import load_image
+from effects import TrackMark, rotate_body, turn_towards
+
+
+class BaseTank:
+    # Lớp con chỉ cần đổi các giá trị này để có một loại tank mới
+    SIZE = ENEMY_SIZE
+    SPEED = ENEMY_SPEED
+    MAX_HP = ENEMY_MAX_HP
+    BODY_IMAGE = None
+    TURRET_IMAGE = None
+    TURRET_SCALE = (1.2, 0.3)       # (dài, rộng) theo SIZE
+    FALLBACK_COLOR = BLUE           # Màu thân xe khi thiếu ảnh
+
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.size = self.SIZE
+        self.speed = self.SPEED
+        self.max_hp = self.MAX_HP
+        self.hp = self.max_hp
+        self.angle_rad = 0              # Góc nòng súng
+        self.body_angle = -90           # Hướng thân xe theo độ, ban đầu hướng lên
+        self.is_hidden = False
+        self.reveal_timer = 0
+
+        self.last_track_pos = (self.x, self.y)
+        self.track_distance = 20        # Cứ đi được 20 pixel thì in 1 vệt bánh xe
+        self.track_image = load_image('track.png', (self.size, self.size))
+        self.base_image = load_image(self.BODY_IMAGE, (self.size, self.size)) or self.make_fallback_body()
+        self.original_turret = self.load_turret()
+
+    # --- Trạng thái ---
+    def get_rect(self):
+        half_size = self.size // 2
+        return pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
+
+    def is_concealed(self):
+        """Đang ở trong bụi cỏ và không bị lộ do vừa bắn."""
+        return self.is_hidden and game_clock.get_ticks() > self.reveal_timer
+
+    # --- Thực hiện lệnh ---
+    def update(self, command, walls, tracks_list):
+        """Thực hiện lệnh của một khung hình, trả về danh sách đạn vừa bắn."""
+        if command.aim is not None:
+            self.angle_rad = command.aim
+        self.move(command, walls, tracks_list)
+        return self.fire(command, walls)
+
+    def fire(self, command, walls):
+        return []
+
+    def move(self, command, walls, tracks_list):
+        dx, dy = command.move_x, command.move_y
+        # Chuẩn hóa để đi chéo không nhanh hơn đi thẳng
+        length = math.hypot(dx, dy)
+        if length > 1:
+            dx, dy = dx / length, dy / length
+        if dx == 0 and dy == 0:
+            return
+
+        self.push(dx * self.speed, dy * self.speed, walls)
+
+        move_angle_deg = math.degrees(math.atan2(dy, dx))
+        self.body_angle = turn_towards(self.body_angle, move_angle_deg, BODY_TURN_SPEED)
+        self.leave_track(move_angle_deg, tracks_list)
+
+    def push(self, dx, dy, walls):
+        """Dời xe đi (dx, dy), không đi xuyên tường hay ra khỏi map. Từng trục một để trượt dọc tường."""
+        half_size = self.size // 2
+        old_x, old_y = self.x, self.y
+
+        self.x = max(half_size, min(self.x + dx, MAP_WIDTH - half_size))
+        if self.hits_wall(walls):
+            self.x = old_x
+        self.y = max(half_size, min(self.y + dy, MAP_HEIGHT - half_size))
+        if self.hits_wall(walls):
+            self.y = old_y
+
+    def hits_wall(self, walls):
+        rect = self.get_rect()
+        return any(rect.colliderect(wall.rect) for wall in walls)
+
+    def leave_track(self, move_angle_deg, tracks_list):
+        distance = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
+        if distance >= self.track_distance and self.track_image:
+            tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
+            self.last_track_pos = (self.x, self.y)
+
+    def get_muzzle(self, walls, max_length=None):
+        length = self.size * self.TURRET_SCALE[0] / 2
+        if max_length is not None:
+            length = min(length, max_length)
+        return muzzle_position(self.x, self.y, self.angle_rad, length, walls)
+
+    # --- Hình ảnh ---
+    def make_fallback_body(self):
+        image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
+        image.fill(self.FALLBACK_COLOR)
+        return image
+
+    def load_turret(self):
+        length = int(self.size * self.TURRET_SCALE[0])
+        turret = load_image(self.TURRET_IMAGE, (length, int(self.size * self.TURRET_SCALE[1])))
+        if turret is None:
+            turret = pygame.Surface((length, 10), pygame.SRCALPHA)
+            turret.fill(RED)
+        return turret
+
+    def draw_body(self, surface, draw_x, draw_y, alpha=255):
+        body = rotate_body(self.base_image, self.body_angle)
+        body.set_alpha(alpha)
+        surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
+
+    def draw_turret(self, surface, draw_x, draw_y, alpha=255):
+        turret = pygame.transform.rotate(self.original_turret, -math.degrees(self.angle_rad))
+        turret.set_alpha(alpha)
+        surface.blit(turret, turret.get_rect(center=(draw_x, draw_y)))
+
+    def draw_bar(self, surface, draw_x, draw_y, offset, ratio, color, back_color):
+        """Vẽ một thanh (máu, năng lượng) ở phía trên xe."""
+        half_size = self.size // 2
+        outline = pygame.Rect(draw_x - half_size, draw_y - half_size - offset, self.size, 5)
+        fill = pygame.Rect(outline.x, outline.y, ratio * self.size, 5)
+        pygame.draw.rect(surface, back_color, outline)
+        pygame.draw.rect(surface, color, fill)
+        pygame.draw.rect(surface, BLACK, outline, 1)

@@ -4,6 +4,8 @@ import pygame
 import pytest
 
 import main
+from command import Command
+from conftest import Keys
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from settings import *
 
@@ -47,18 +49,17 @@ def test_all_enemy_types_can_spawn(spawned):
 def test_enemy_cannot_leave_map(screen, enemy_type, angle_deg):
     half = enemy_type.SIZE // 2
     enemy = enemy_type(*((half + 5, half + 5) if angle_deg == 225 else (MAP_WIDTH - half - 5, MAP_HEIGHT - half - 5)))
-    enemy.is_avoiding = True
-    enemy.avoid_timer = float("inf")
-    enemy.avoid_angle = math.radians(angle_deg)
+    command = Command(math.cos(math.radians(angle_deg)), math.sin(math.radians(angle_deg)))
     for _ in range(50):
-        enemy.move_towards_player(1000, 1000, [], False, [])
+        enemy.move(command, [], [])
     assert half <= enemy.x <= MAP_WIDTH - half
     assert half <= enemy.y <= MAP_HEIGHT - half
 
 
-def test_sniper_stops_near_player_but_normal_tank_keeps_coming(screen):
-    sniper, tank = SniperEnemy(1000, 1000), EnemyTank(1000, 1000)
-    for enemy in (sniper, tank):
-        enemy.move_towards_player(1000 + SNIPER_STOP_DISTANCE - 50, 1000, [], False, [])
-    assert sniper.x == 1000
-    assert tank.x > 1000
+def test_sniper_stops_near_player_but_normal_tank_keeps_coming(game):
+    x = game.player.x - SNIPER_STOP_DISTANCE + 50
+    sniper, tank = SniperEnemy(x, 1000), EnemyTank(x, 1000)
+    game.enemies = [sniper, tank]
+    game.update(Keys(), 16)
+    assert sniper.x == x
+    assert tank.x > x
