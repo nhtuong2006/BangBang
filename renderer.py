@@ -42,7 +42,7 @@ class Renderer:
         # Làm tròn camera một lần để mọi vật trượt cùng nhau, không rung lệch từng pixel
         # Rung chỉ dời hình, không đụng tới game.get_camera() mà chuột dùng để ngắm
         fx = game.fx
-        shake_x, shake_y = 0, 0
+        shake_x, shake_y = fx.get_shake()
         camera_x, camera_y = game.get_camera()
         camera_x = round(max(0, min(camera_x + shake_x, MAP_WIDTH - WIDTH)))
         camera_y = round(max(0, min(camera_y + shake_y, MAP_HEIGHT - HEIGHT)))

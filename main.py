@@ -195,6 +195,7 @@ class Game:
             return
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
+        self.fx.add_shake(SHAKE_DAMAGE)
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
 
