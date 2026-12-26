@@ -1,17 +1,17 @@
 import random
 import pygame
 from settings import *
-from assets import load_image
+from assets import load_image, load_tinted
+from maps import DEFAULT_MAP, MAPS
 
 class Wall:
     def __init__(self, x, y, width, height):
         self.rect = pygame.Rect(x, y, width, height)
         self.image = None
-        self.build_image(arrange_bricks([self.rect])[0])
+        self.build_image(arrange_bricks([self.rect])[0], load_image('wall.png'))
 
-    def build_image(self, bricks):
-        """Vẽ sẵn các viên gạch (tọa độ trên map) thành một ảnh."""
-        tile = load_image('wall.png')
+    def build_image(self, bricks, tile):
+        """Vẽ sẵn các viên gạch (tọa độ trên map) thành một ảnh. tile: ảnh một viên gạch, None thì tường chỉ có khung màu."""
         if tile is None:
             return
         rng = random.Random(str(tuple(self.rect))) # Tường nào cũng giữ nguyên hình mỗi lần chơi
@@ -27,6 +27,15 @@ class Wall:
         else:
             pygame.draw.rect(surface, (180, 100, 50), draw_rect)
             pygame.draw.rect(surface, BLACK, draw_rect, 3)
+
+
+def create_walls(game_map=MAPS[DEFAULT_MAP]):
+    """Tường của một map. Chỗ hai tường đè lên nhau được chia gạch chung."""
+    walls = [Wall(*rect) for rect in game_map.walls]
+    tile = load_tinted(game_map.wall_image, game_map.wall_ramp)
+    for wall, bricks in zip(walls, arrange_bricks([wall.rect for wall in walls])):
+        wall.build_image(bricks, tile)
+    return walls
 
 
 def arrange_bricks(rects):

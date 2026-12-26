@@ -1,6 +1,8 @@
+import random
 import pygame
 from settings import *
 from assets import load_image, make_shadow, shared_sprite
+from maps import DEFAULT_MAP, MAPS
 
 class Bush:
     def __init__(self, x, y, width, height, image_path='bush1.png'):
@@ -32,3 +34,7 @@ class Bush:
             surface.blit(self.image, draw_rect)
         else:
             pygame.draw.rect(surface, (20, 80, 20), draw_rect)
+
+
+def create_bushes(game_map=MAPS[DEFAULT_MAP]):
+    return [Bush(*rect, random.choice(game_map.bush_images)) for rect in game_map.bushes]

@@ -139,7 +139,7 @@ class Hud:
     def draw_minimap(self, surface, rect, game):
         """Bản đồ nhỏ. Tường và bụi cỏ vẽ sẵn một lần, mỗi khung hình chỉ vẽ phần di chuyển."""
         if self._minimap is None or self._minimap[0] is not game.walls or self._minimap[1] is not game.bushes:
-            self._minimap = (game.walls, game.bushes, build_minimap(game.walls, game.bushes))
+            self._minimap = (game.walls, game.bushes, build_minimap(game.map, game.walls, game.bushes))
         surface.blit(self._minimap[2], rect.inflate(4, 4))
 
         camera = game.get_camera()
@@ -333,11 +333,12 @@ def get_slot(skill, enabled, show_icon):
     return shared_sprite(("slot", skill, enabled, show_icon), create)
 
 
-def build_minimap(walls, bushes):
+def build_minimap(game_map, walls, bushes):
     """Khung bản đồ nhỏ cùng tường và bụi cỏ."""
     image = rounded_box(MINIMAP_FRAME.size, 6, PANEL_COLOR, PANEL_BORDER, 1).copy()
     inside = pygame.Rect((2, 2), MINIMAP_RECT.size)
-    pygame.draw.rect(image, (52, 76, 34, 225), inside)
+    ground, leaves, bricks = game_map.minimap
+    pygame.draw.rect(image, ground, inside)
 
     def shrink(rect):
         left, top = to_minimap(*rect.topleft, inside)
@@ -345,9 +346,9 @@ def build_minimap(walls, bushes):
         return pygame.Rect(left, top, max(2, right - left), max(2, bottom - top))
 
     for bush in bushes:
-        pygame.draw.ellipse(image, (98, 158, 62, 255), shrink(bush.leaf_rect))
+        pygame.draw.ellipse(image, leaves, shrink(bush.leaf_rect))
     for wall in walls:
-        pygame.draw.rect(image, (176, 142, 104, 255), shrink(wall.rect))
+        pygame.draw.rect(image, bricks, shrink(wall.rect))
     return image
 
 

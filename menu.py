@@ -9,6 +9,7 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
+from maps import DEFAULT_MAP, MAPS
 from guide import LIGHT, Guide, draw_enemy, draw_lines, get_enemy
 from overlays import Question
 from renderer import Renderer
@@ -16,6 +17,7 @@ from tank import Tank
 from tank_cards import build_cards, draw_tip, get_tip
 from tanks import TANK_TYPES
 from ui import GOLD, PANEL_COLOR, TITLE_GOLD, TITLE_RED, TITLE_WHITE, blit_center, get_outlined_text, get_text, get_title, rounded_box
+from wall import create_walls
 from widgets import CENTER, DARK_BUTTON, GREEN_BUTTON, RED_BUTTON, Button, Slider
 
 SELECT_HINT = "Bấm vào thẻ, phím số hoặc phím ← → để chọn. Rê chuột vào biểu tượng kỹ năng để xem giải thích"
@@ -158,18 +160,18 @@ class Menu:
             return
         if self.overlay and self.overlay.COVERS:
             if state == "START_MENU":
-                screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
+                screen.blit(shared_sprite("menu background", build_background), (0, 0))
             self.draw_overlay(screen)
             return
         if state == "START_MENU":
-            screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
+            screen.blit(shared_sprite("menu background", build_background), (0, 0))
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
             blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 332))
             blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 415))
             version = get_outlined_text(f"v{VERSION}", 14, (206, 216, 206))
             screen.blit(version, version.get_rect(bottomright=(WIDTH - 12, HEIGHT - 10)))
         elif state == "TANK_SELECT":
-            screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
+            screen.blit(shared_sprite("menu background", build_background), (0, 0))
             screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
             blit_center(screen, get_title("CHỌN TANK", 50, TITLE_GOLD), (CENTER, 58))
             blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 108))
@@ -250,14 +252,16 @@ def build_dim(alpha=150):
     return dim
 
 
-def build_background(walls):
-    """Một cảnh trong trận (xe, bụi cỏ, đạn, nổ) được làm tối. Dùng đồ vật riêng, không đụng tới ván đấu."""
+def build_background():
+    """Một cảnh trong trận ở Đồng Cỏ (xe, bụi cỏ, đạn, nổ) được làm tối. Dùng đồ vật riêng, không đụng tới ván đấu."""
     def place(tank, body_angle, aim_angle):
         tank.body_angle = body_angle
         tank.angle_rad = math.radians(aim_angle)
         tank.draw_bars = lambda *args: None # Ảnh nền không cần thanh máu
         return tank
 
+    game_map = MAPS[DEFAULT_MAP]
+    walls = create_walls(game_map)
     left, top = 60, 150
     player = place(Tank(left + 190, top + 600), -30, -28)
     shooter = place(EnemyTank(left + 880, top + 345), 170, 158)
@@ -271,7 +275,7 @@ def build_background(walls):
     fx.shot(shooter, Bullet(*shooter.get_muzzle([]), shooter.angle_rad))
     flying = [HomingBullet(muzzle[0] + math.cos(player.angle_rad) * 110, muzzle[1] + math.sin(player.angle_rad) * 110, player.angle_rad)]
     scene = SimpleNamespace(
-        fx=fx, player=player, enemies=enemies, walls=walls, tracks=[], items=[], gadgets=[], explosions=[],
+        fx=fx, player=player, enemies=enemies, map=game_map, walls=walls, tracks=[], items=[], gadgets=[], explosions=[],
         bushes=[Bush(left + 740, top + 432, 256, 256, 'bush1.png'), Bush(left - 30, top + 380, 230, 230, 'bush2.png'),
                 Bush(left + 560, top - 60, 230, 230, 'bush3.png')],
         player_bullets=flying, enemy_bullets=[], get_camera=lambda: (left, top),

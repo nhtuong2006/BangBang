@@ -144,6 +144,14 @@ def recolor(image, ramp):
     return result
 
 
+def load_tinted(name, ramp=None, alpha=True):
+    """Ảnh gốc, hoặc bản tô lại theo ramp. None nếu thiếu file."""
+    image = load_image(name, alpha=alpha)
+    if image is None or ramp is None:
+        return image
+    return shared_sprite(("tinted", name, ramp, alpha), lambda: recolor(image, ramp))
+
+
 def _load_cropped(name):
     original = load_image(name)
     return original.subsurface(original.get_bounding_rect()) if original else None

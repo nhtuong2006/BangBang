@@ -11,9 +11,10 @@ import item as items
 import gadgets
 import hud
 from settings import *
-from assets import Sprite, load_image, make_glow, make_shadow, shared_sprite
+from assets import Sprite, load_image, load_tinted, make_glow, make_shadow, shared_sprite
 from base_tank import visible_tanks
 from enemy import build_warning_layer
+from maps import DEFAULT_MAP, MAPS
 
 GROUND_SEED = 2024
 ITEM_GLOW = {"HP": (40, 170, 60), "MP": (30, 110, 210), "STAR": (200, 150, 30)}
@@ -27,9 +28,9 @@ class Renderer:
         self.shadow_walls = None    # Danh sách tường đã dựng bóng
         self.wall_shadows = []
 
-    def prepare(self, walls):
+    def prepare(self, game_map, walls):
         """Dựng sẵn các ảnh lớn trước khi vào trận để không bị khựng ở khung hình đầu tiên."""
-        shared_sprite("world", build_world)
+        get_world(game_map)
         shared_sprite("vignette", build_vignette)
         shared_sprite("shield", build_shield)
         shared_sprite("aura", build_aura)
@@ -49,7 +50,7 @@ class Renderer:
 
     def draw(self, game):
         if self.shadow_walls is not game.walls:
-            self.prepare(game.walls)
+            self.prepare(game.map, game.walls)
         screen = self.screen
         # Làm tròn camera một lần để mọi vật trượt cùng nhau, không rung lệch từng pixel
         # Rung chỉ dời hình, không đụng tới game.get_camera() mà chuột dùng để ngắm
@@ -68,7 +69,7 @@ class Renderer:
             tank.appear = fx.get_appear(tank)
 
         # 1. Nền và vệt bánh
-        screen.blit(shared_sprite("world", build_world), (0, 0), view.move(BORDER_SIZE, BORDER_SIZE))
+        screen.blit(get_world(game.map), (0, 0), view.move(BORDER_SIZE, BORDER_SIZE))
         for track in game.tracks: # Địch ở khắp map nên phần lớn vệt bánh nằm ngoài màn hình
             if track.rect.colliderect(view):
                 track.draw(screen, camera_x, camera_y)
@@ -176,10 +177,14 @@ def explosion_glow_color(frame):
     return (int(255 * strength), int(140 * strength), int(35 * strength))
 
 
-def build_ground():
-    """Toàn bộ mặt đất của bản đồ: gạch cỏ, rồi rải mảng màu, đất, sỏi, hoa theo seed cố định."""
+def get_world(game_map):
+    return shared_sprite(("world", game_map.id), lambda: build_world(game_map))
+
+
+def build_ground(game_map=MAPS[DEFAULT_MAP]):
+    """Toàn bộ mặt đất của bản đồ: gạch nền, rồi rải mảng màu, đất, sỏi, hoa theo seed cố định."""
     ground = pygame.Surface((MAP_WIDTH, MAP_HEIGHT)).convert()
-    tile = load_image('ground_tile.png', alpha=False)
+    tile = load_tinted(game_map.ground_image, game_map.ground_ramp, alpha=False)
     if tile:
         for x in range(0, MAP_WIDTH, tile.get_width()):
             for y in range(0, MAP_HEIGHT, tile.get_height()):
@@ -197,23 +202,23 @@ def build_ground():
     def anywhere():
         return rng.randrange(MAP_WIDTH), rng.randrange(MAP_HEIGHT)
 
-    # Mảng cỏ đậm nhạt rất lớn phá đi cảm giác lát gạch lặp lại
+    # Mảng màu đậm nhạt rất lớn phá đi cảm giác lát gạch lặp lại
     for _ in range(46):
-        color = rng.choice([(28, 62, 14, 60), (150, 170, 60, 36), (44, 84, 20, 54)])
+        color = rng.choice(game_map.patches)
         _blit_center(ground, _soft_patch(rng, rng.randint(240, 460), color), anywhere())
     for _ in range(26):
         x, y = anywhere()
         size = rng.randint(90, 210)
-        _blit_center(ground, _soft_patch(rng, size, (112, 84, 46, 150)), (x, y))
-        _blit_center(ground, _soft_patch(rng, int(size * 0.6), (134, 104, 62, 130)), (x, y))
+        _blit_center(ground, _soft_patch(rng, size, game_map.dirt[0]), (x, y))
+        _blit_center(ground, _soft_patch(rng, int(size * 0.6), game_map.dirt[1]), (x, y))
         for _ in range(size // 14): # Sỏi vụn nằm trong mảng đất
-            _draw_pebble(ground, rng, x + rng.gauss(0, size / 5), y + rng.gauss(0, size / 5))
+            _draw_pebble(ground, rng, x + rng.gauss(0, size / 5), y + rng.gauss(0, size / 5), game_map.pebble_edge)
     for _ in range(38):
         x, y = anywhere()
         for _ in range(rng.randint(1, 4)):
-            _draw_pebble(ground, rng, x + rng.gauss(0, 14), y + rng.gauss(0, 14))
-    flowers = [_make_flower(petal) for petal in ((240, 240, 232), (244, 214, 92), (206, 160, 222))]
-    for _ in range(60):
+            _draw_pebble(ground, rng, x + rng.gauss(0, 14), y + rng.gauss(0, 14), game_map.pebble_edge)
+    flowers = [_make_flower(petal) for petal in game_map.flowers]
+    for _ in range(60 if flowers else 0):
         x, y = anywhere()
         flower = rng.choice(flowers)
         for _ in range(rng.randint(2, 6)):
@@ -221,12 +226,12 @@ def build_ground():
     return ground
 
 
-def build_world():
-    """Mặt đất cùng rừng cây rậm bao quanh, bóng cây đổ vào trong map. Map bắt đầu ở (BORDER_SIZE, BORDER_SIZE)."""
+def build_world(game_map):
+    """Mặt đất cùng lớp viền bao quanh, bóng viền đổ vào trong map. Map bắt đầu ở (BORDER_SIZE, BORDER_SIZE)."""
     world = pygame.Surface((MAP_WIDTH + 2 * BORDER_SIZE, MAP_HEIGHT + 2 * BORDER_SIZE)).convert()
-    world.fill((16, 28, 10))
+    world.fill(game_map.outside)
     inside = pygame.Rect(BORDER_SIZE, BORDER_SIZE, MAP_WIDTH, MAP_HEIGHT)
-    world.blit(build_ground(), inside)
+    world.blit(build_ground(game_map), inside)
 
     # Bóng loang vào trong. Ánh sáng từ trên trái nên cạnh trên và cạnh trái đổ bóng dài hơn
     for length, start, step in [(70, inside.topleft, (0, 1)), (70, inside.topleft, (1, 0)),
@@ -239,7 +244,12 @@ def build_world():
             offset = i if sum(step) > 0 else i + 1
             world.blit(line, (start[0] + step[0] * offset, start[1] + step[1] * offset))
 
-    rng = random.Random(GROUND_SEED + 1)
+    BORDERS[game_map.border](world, random.Random(GROUND_SEED + 1))
+    return world
+
+
+def plant_trees(world, rng):
+    """Viền là rừng cây rậm."""
     trees = _make_trees()
     # Hàng ngoài cùng vẽ trước và tối hơn. Hàng trong chỉ nhô vào map vài pixel để không che xe
     for depth, shade in [(150, 2), (98, 1), (44, 0)]:
@@ -257,7 +267,10 @@ def build_world():
             center = (x + BORDER_SIZE + along[0], y + BORDER_SIZE + along[1])
             _blit_center(world, shadow, (center[0] + 8, center[1] + 10))
             _blit_center(world, tree, center)
-    return world
+
+
+# Tên viền trong maps.py -> hàm vẽ nhận (ảnh cả thế giới, bộ sinh số ngẫu nhiên có seed cố định)
+BORDERS = {"trees": plant_trees}
 
 
 def _make_trees():
@@ -301,11 +314,11 @@ def _soft_patch(rng, size, color):
     return pygame.transform.smoothscale(soft, (size, int(size * rng.uniform(0.7, 1))))
 
 
-def _draw_pebble(surface, rng, x, y):
+def _draw_pebble(surface, rng, x, y, edge):
     width = rng.randint(4, 9)
     rect = pygame.Rect(int(x), int(y), width, max(3, int(width * 0.75)))
     shade = rng.randint(118, 160)
-    pygame.draw.ellipse(surface, (48, 62, 24), rect.move(1, 2))
+    pygame.draw.ellipse(surface, edge, rect.move(1, 2))
     pygame.draw.ellipse(surface, (shade, shade - 6, shade - 18), rect)
     pygame.draw.ellipse(surface, (shade + 34, shade + 30, shade + 18), (rect.x + 1, rect.y + 1, width // 2, max(2, rect.h // 2)))
 

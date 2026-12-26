@@ -140,6 +140,7 @@ gadgets.py: Mìn và bẫy đặt trên đất.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
+maps.py: Dữ liệu từng map: tường, bụi cỏ, chỗ xuất phát, màu nền, ảnh tường, viền ngoài. Thêm map mới chỉ cần thêm một mục ở đây, rồi chạy test để biết map có chỗ nào đi không lọt.
 bush.py & wall.py: Xử lý đồ họa môi trường.
 settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS), thông số hình ảnh (bóng đổ, độ mờ bụi cỏ, tối góc, số hạt hiệu ứng; đặt SCREEN_SHAKE = False để tắt rung màn hình) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
 assets.py: Nạp, co giãn, xoay và cache ảnh.

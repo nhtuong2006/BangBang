@@ -10,10 +10,10 @@ from settings import *
 from game_clock import game_clock
 from tank import Tank
 from enemy import EnemyTank, SniperEnemy, KamikazeEnemy, BossEnemy
-from wall import Wall, arrange_bricks
+from wall import create_walls
 from bullet import BlastBullet, HomingBullet, PierceBullet
 from item import Item
-from bush import Bush
+from bush import create_bushes
 from effects import Explosion
 from fx import Effects
 from audio import Audio
@@ -21,6 +21,7 @@ from storage import Storage, get_crash_path, get_save_path
 from ai import BotBrain, World
 from pathfinding import NavMap
 from waves import Waves
+from maps import DEFAULT_MAP, MAPS
 from player_input import FOCUS_LOST, PlayerInput
 from game_loop import FixedStep, handle_events, run_steps
 from renderer import Renderer
@@ -46,32 +47,6 @@ ENEMY_KINDS = {enemy_class.KIND: enemy_class for enemy_class in ENEMY_TYPES + [B
 PICKUP_TEXTS = {"HP": f"+{ITEM_HP_RESTORE} máu", "MP": f"+{ITEM_MP_RESTORE} năng lượng", "STAR": "Bất tử"}
 
 MAP_AREA = pygame.Rect(0, 0, MAP_WIDTH, MAP_HEIGHT)
-BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
-
-
-def create_walls():
-    walls = [
-        Wall(1000, 800, 400, 80), Wall(1180, 600, 80, 400), Wall(200, 200, 400, 80),
-        Wall(200, 200, 80, 300), Wall(400, 500, 200, 80), Wall(1800, 200, 400, 80),
-        Wall(2160, 200, 80, 300), Wall(1600, 400, 80, 200), Wall(200, 1200, 80, 400),
-        Wall(200, 1600, 400, 80), Wall(600, 1300, 300, 80), Wall(2000, 1200, 80, 400),
-        Wall(1800, 1600, 400, 80), Wall(1500, 1400, 80, 200), Wall(800, 300, 200, 80),
-        Wall(1400, 600, 80, 200), Wall(800, 1100, 80, 200), Wall(1400, 1000, 300, 80),
-    ]
-    for wall, bricks in zip(walls, arrange_bricks([wall.rect for wall in walls])):
-        wall.build_image(bricks)
-    return walls
-
-
-def create_bushes():
-    return [
-        Bush(400, 300, 256, 256, random.choice(BUSH_IMAGES)),
-        Bush(1600, 800, 256, 256, random.choice(BUSH_IMAGES)),
-        Bush(800, 1400, 256, 256, random.choice(BUSH_IMAGES)),
-        Bush(1800, 400, 200, 200, random.choice(BUSH_IMAGES)),
-        Bush(1000, 300, 200, 200, random.choice(BUSH_IMAGES))
-    ]
-
 
 # Các đợt nổ khi boss chết: (sau bao nhiêu ms, lệch khỏi tâm theo size boss, nổ to không)
 BOSS_BLASTS = [(0, -0.2, 0.1, False), (250, 0.3, -0.25, False), (500, -0.35, -0.3, False), (720, 0.15, 0.35, False),
@@ -106,10 +81,14 @@ class Game:
         self.countdown = 0  # Còn bao nhiêu ms thì trận đấu chạy tiếp (chỉ ở COUNTDOWN)
         self.last_count = None
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
-        self.walls = create_walls()
-        self.build_nav()
-        self.bushes = create_bushes()
+        self.load_map(DEFAULT_MAP)
         self.reset()
+
+    def load_map(self, name):
+        self.map = MAPS[name]
+        self.walls = create_walls(self.map)
+        self.build_nav()
+        self.bushes = create_bushes(self.map)
 
     def reset(self):
         game_clock.reset()
@@ -120,7 +99,7 @@ class Game:
         self.enemies_spawned = 0
         self.enemies_killed = 0
         self.damage_taken = Counter() # Loại địch -> lượng máu người chơi đã mất vì nó
-        self.player = Tank(1000, 1000, self.tank)
+        self.player = Tank(*self.map.start, self.tank)
         self.gadgets = []           # Mìn và bẫy đang nằm trên đất
         self.player_bullets = []
         self.enemy_bullets = []
@@ -771,7 +750,7 @@ def run():
 
     game = Game(screen, storage=Storage(get_save_path()))
     game.audio.open()
-    game.renderer.prepare(game.walls)
+    game.renderer.prepare(game.map, game.walls)
     game.menu.prepare()
     tutorial.prepare()
     try:

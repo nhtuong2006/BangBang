@@ -358,7 +358,7 @@ def measure_fps(frames=1800):
     difficulty = list(DIFFICULTIES)[-1]
     count = DIFFICULTIES[difficulty]["max_enemies"]
     game = new_game(99, difficulty)
-    game.renderer.prepare(game.walls)
+    game.renderer.prepare(game.map, game.walls)
     game.next_spawn_time = float("inf")
     game.spawn_enemy(BossEnemy)
     game.enemies[0].has_summoned = True
