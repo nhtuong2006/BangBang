@@ -1,6 +1,8 @@
 """Dựng một cảnh cố định có đủ các loại xe, đạn, vật phẩm, khiên, nổ rồi lưu thành PNG.
 
     python tools/screenshot.py [tên file, mặc định anh_chup.png]
+
+Ảnh thứ hai (thêm đuôi _2) là cảnh lướt, bất tử, khói tan và vết cháy.
 """
 import math
 import os
@@ -17,7 +19,6 @@ import pygame
 
 from bullet import Bullet, HomingBullet, SniperBullet
 from command import Command
-from effects import Explosion
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from item import Item
 from main import Game
@@ -59,19 +60,54 @@ def build_scene():
     game.enemy_bullets = [SniperBullet(696, 592, math.radians(168))]
     game.items = [Item(420, 760, "HP"), Item(470, 760, "MP"), Item(520, 760, "STAR")]
 
-    game.explosions = [Explosion(762, 433, game.explosion_frames)]
-    for _ in range(4):
-        game.explosions[0].update(51)
+    game.fx.rng = random.Random(7)
+    game.add_explosion(762, 433)
+    advance(game, 180)
+    game.fx.shot(player, Bullet(*player.get_muzzle([]), player.angle_rad))
+    game.fx.shot(game.enemies[1], Bullet(*game.enemies[1].get_muzzle([]), game.enemies[1].angle_rad))
+    game.fx.tank_hit(game.enemies[3])
+    game.fx.wall_hit(Bullet(480, 600, -math.pi / 2), game.walls)
+    advance(game, 30)
     return game
 
 
-def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else "anh_chup.png"
+def advance(game, ms):
+    """Chỉ cho hiệu ứng chạy, mọi xe đứng yên."""
+    for _ in range(ms // 10):
+        game.update_explosions(10)
+        game.fx.update(10)
+
+
+def build_second_scene():
     game = build_scene()
+    player = game.player
+    player.is_shielded = False
+    player.is_invincible = True
+    advance(game, 500)
+    game.add_explosion(330, 560)
+    advance(game, 60)
+    # Lướt sang phải
+    player.x -= 90
+    player.body_angle = 0
+    for _ in range(18):
+        player.x += PLAYER_SPEED * DASH_SPEED_MULTIPLIER
+        game.fx.dash_trail(player)
+        advance(game, 10)
+    return game
+
+
+def save(game, path):
     for _ in range(30): # Đủ để bụi cỏ mờ hẳn
         game.draw()
     pygame.image.save(game.screen, path)
     print("Đã lưu", os.path.abspath(path))
+
+
+def main():
+    path = sys.argv[1] if len(sys.argv) > 1 else "anh_chup.png"
+    save(build_scene(), path)
+    name, extension = os.path.splitext(path)
+    save(build_second_scene(), name + "_2" + extension)
 
 
 if __name__ == "__main__":

@@ -73,12 +73,13 @@ ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không v
 pathfinding.py: Tìm đường A* trên lưới 40px.
 base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
+fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
 tank.py: Xe của người chơi và các kỹ năng.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
-settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS), thông số hình ảnh (bóng đổ, độ mờ bụi cỏ, tối góc) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
+settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS), thông số hình ảnh (bóng đổ, độ mờ bụi cỏ, tối góc, số hạt hiệu ứng; đặt SCREEN_SHAKE = False để tắt rung màn hình) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
 assets.py: Nạp, co giãn, xoay và cache ảnh.
 game_clock.py: Đồng hồ gameplay, dừng lại khi tạm dừng.
 tests/: Test tự động cho phần logic.
