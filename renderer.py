@@ -12,6 +12,7 @@ import hud
 from settings import *
 from assets import load_image, make_glow, make_shadow, shared_sprite
 from base_tank import visible_tanks
+from enemy import build_warning_layer
 
 GROUND_SEED = 2024
 ITEM_GLOW = {"HP": (40, 170, 60), "MP": (30, 110, 210), "STAR": (200, 150, 30)}
@@ -33,7 +34,9 @@ class Renderer:
         shared_sprite("aura", build_aura)
         shared_sprite("player ring", build_player_ring)
         for frame in range(len(EXPLOSION_GLOW)):
-            make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
+            for size in (EXPLOSION_SIZE, BIG_EXPLOSION_SIZE):
+                make_glow(size, explosion_glow_color(frame))
+        shared_sprite("boss warning", build_warning_layer)
         effects.prepare()
         hud.prepare()
         items.prepare()
@@ -54,7 +57,8 @@ class Renderer:
         view = pygame.Rect(camera_x, camera_y, WIDTH, HEIGHT)
         visible_enemies = visible_tanks(game.enemies)
         player = game.player
-        tanks = visible_enemies + ([player] if player.hp > 0 else [])
+        wreck = game.get_visible_wreck()
+        tanks = ([wreck] if wreck else []) + visible_enemies + ([player] if player.hp > 0 else [])
         for tank in tanks:
             tank.recoil = fx.get_recoil(tank)
             tank.hit_flash = fx.get_hit_flash(tank)
@@ -65,6 +69,8 @@ class Renderer:
         for track in game.tracks:
             track.draw(screen, camera_x, camera_y)
         fx.draw_scorches(screen, camera_x, camera_y)
+        for enemy in game.enemies:
+            enemy.draw_ground_warning(screen, camera_x, camera_y)
 
         # 2. Bóng đổ xuống đất
         for image, rect in self.wall_shadows:
@@ -103,7 +109,7 @@ class Renderer:
             bullet.draw(screen, camera_x, camera_y)
         fx.draw_flashes(screen, camera_x, camera_y)
         for explosion in game.explosions:
-            self.add_glow(explosion.x - camera_x, explosion.y - camera_y, EXPLOSION_SIZE,
+            self.add_glow(explosion.x - camera_x, explosion.y - camera_y, explosion.frames[0].get_width(),
                           explosion_glow_color(explosion.current_frame))
             explosion.draw(screen, camera_x, camera_y)
         fx.draw_particles(screen, camera_x, camera_y)

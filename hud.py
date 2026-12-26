@@ -7,12 +7,14 @@ from assets import Sprite, shared_sprite
 from base_tank import visible_tanks
 from command import DASH, HOMING, SHIELD, SPREAD
 from game_clock import game_clock
-from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, TITLE_GOLD, WARNING_COLOR,
+from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, TITLE_GOLD, TITLE_RED, WARNING_COLOR,
                 blit_center, get_hp_color, get_icon, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
 
 HUD_MARGIN = 12
 BANNER_Y = 190                  # Chữ báo đợt, phía trên xe người chơi
 BANNER_FADE = 300
+BOSS_RECT = pygame.Rect(WIDTH // 2 - 240, HUD_MARGIN, 480, 44) # Lọt giữa hai ô chữ ở góc trên
+BOSS_WARNING = "BOSS XUẤT HIỆN"
 LAYER_MARGIN = 14               # Chừa chỗ cho huy hiệu nhô ra khỏi khung
 SLOT_SIZE = 72
 SLOT_GAP = 10
@@ -107,6 +109,9 @@ class Hud:
             get_counter("enemies", "right", f"Đợt {game.waves.number}/{len(WAVES)}   Địch còn", game.waves.get_remaining(), (255, 142, 128)),
         ]
         panels.append(("minimap", MINIMAP_FRAME, lambda surface, rect: self.draw_minimap(surface, rect.inflate(-4, -4), game)))
+        boss = game.get_boss()
+        if boss:
+            panels.append(("boss", BOSS_RECT, lambda surface, rect: self.draw_boss_bar(surface, rect, boss)))
         if game.player.hp > 0:
             panels.append(("vitals", VITALS_RECT, lambda surface, rect: self.draw_vitals(surface, rect, game.player)))
             panels.append(("skills", SKILLS_RECT, lambda surface, rect: self.draw_skills(surface, rect, game.player)))
@@ -126,6 +131,9 @@ class Hud:
             self.draw_warning(screen)
         if game.waves.is_break(game_clock.get_ticks()):
             self.draw_banner(screen, game.waves)
+        boss = game.get_boss()
+        if boss and boss.is_intro():
+            self.draw_boss_warning(screen, boss)
 
     def draw_panel(self, screen, name, rect, paint, covering):
         """Vẽ một khung, mờ dần khi nó đang che xe."""
@@ -164,7 +172,8 @@ class Hud:
                 pygame.draw.circle(surface, WHITE, spot, 3)
                 pygame.draw.circle(surface, item.get_color(), spot, 2)
         for enemy in visible_tanks(game.enemies): # Địch đang nấp không được hiện ở đây
-            blit_center(surface, get_enemy_dot(), to_minimap(enemy.x, enemy.y, rect))
+            dot = get_boss_dot() if enemy.KIND == "boss" else get_enemy_dot()
+            blit_center(surface, dot, to_minimap(enemy.x, enemy.y, rect))
         if game.player.hp > 0:
             x, y = to_minimap(game.player.x, game.player.y, rect)
             shared_sprite("player marker", build_player_marker).draw(surface, x, y, math.degrees(game.player.angle_rad))
@@ -186,6 +195,29 @@ class Hud:
                     surface.blit(rounded_box((filled, height - 4), 5, fill), (bar.x + 2, bar.y + 2))
             text = f"{math.ceil(value) if i == 0 else int(value)}/{maximum}"
             blit_center(surface, get_outlined_text(text, 14, WHITE), bar.center)
+
+    def draw_boss_bar(self, surface, rect, boss):
+        """Tên và thanh máu lớn của boss. Vạch ở giữa là mốc nổi giận, qua mốc đó thì viền sáng đỏ."""
+        raging = boss.is_raging()
+        surface.blit(rounded_box(rect.size, 11, PANEL_COLOR, (*WARNING_COLOR, 255) if raging else (170, 60, 52, 220), 2 if raging else 1), rect)
+        blit_center(surface, get_outlined_text(BOSS_NAME, 15, (255, 196, 180)), (rect.centerx, rect.y + 13))
+        bar = pygame.Rect(rect.x + 14, rect.y + 24, rect.width - 28, 14)
+        surface.blit(rounded_box(bar.size, 6, (6, 10, 8, 230)), bar)
+        filled = round((bar.width - 4) * max(0, boss.hp) / boss.max_hp)
+        if filled > 0:
+            surface.blit(rounded_box((filled, bar.height - 4), 4, (255, 74, 40) if raging else (204, 40, 44)), (bar.x + 2, bar.y + 2))
+        mark = bar.x + 2 + round((bar.width - 4) * BOSS_RAGE_HP_RATIO)
+        pygame.draw.line(surface, (255, 226, 200), (mark, bar.y + 1), (mark, bar.bottom - 2), 2)
+
+    def draw_boss_warning(self, screen, boss):
+        """Chữ cảnh báo trong màn ra mắt, nháy nhẹ."""
+        left = boss.intro_until - game_clock.get_ticks()
+        fade = min(1, (BOSS_INTRO_TIME - left) / BANNER_FADE, left / BANNER_FADE)
+        pulse = 0.85 + 0.15 * math.cos(left / 70)
+        for image, y in ((get_title(BOSS_WARNING, 66, TITLE_RED), BANNER_Y), (get_outlined_text(BOSS_NAME, 24, WHITE), BANNER_Y + 60)):
+            image.set_alpha(int(255 * max(0, fade) * pulse))
+            blit_center(screen, image, (WIDTH // 2, y))
+            image.set_alpha(255) # Ảnh dùng chung
 
     def draw_skills(self, surface, area, player):
         warning = self.get_warning()
@@ -318,6 +350,18 @@ def get_enemy_dot():
     return shared_sprite("enemy dot", lambda: smooth_image((9, 9), (40, 0, 4), paint))
 
 
+def get_boss_dot():
+    """Hình đầu lâu đỏ viền vàng, to gấp đôi chấm địch thường."""
+    def paint(big):
+        s = big.get_width()
+        for color, grow in (((40, 0, 4), 0.0), ((255, 206, 84), 0.04), ((214, 24, 30), 0.12)):
+            pygame.draw.circle(big, color, (s * 0.5, s * 0.42), s * (0.42 - grow))
+            pygame.draw.rect(big, color, (s * (0.24 + grow), s * 0.6, s * (0.52 - 2 * grow), s * (0.4 - grow)), border_radius=round(s * 0.06))
+        for x in (0.36, 0.64):
+            pygame.draw.circle(big, (30, 0, 4), (s * x, s * 0.44), s * 0.095)
+    return shared_sprite("boss dot", lambda: smooth_image((19, 19), (40, 0, 4), paint))
+
+
 def build_player_marker():
     def paint(big):
         s = big.get_width()
@@ -368,6 +412,8 @@ def prepare():
                 get_slot(skill, enabled, show_icon)
     get_energy_badge()
     get_enemy_dot()
+    get_boss_dot()
+    get_title(BOSS_WARNING, 66, TITLE_RED)
     for number in range(1, len(WAVES) + 1):
         get_title(f"ĐỢT {number}/{len(WAVES)}", 72, TITLE_GOLD)
     get_crosshair()

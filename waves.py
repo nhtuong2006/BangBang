@@ -44,8 +44,11 @@ class Waves:
             return None
         snipers = sum(enemy.KIND == "sniper" for enemy in enemies)
         for i, kind in enumerate(self.queue):
-            if kind != "sniper" or snipers < MAX_SNIPERS: # Đủ bắn tỉa thì loại khác ra trước
-                return self.queue.pop(i)
+            if kind == "sniper" and snipers >= MAX_SNIPERS: # Đủ bắn tỉa thì loại khác ra trước
+                continue
+            if kind == "boss" and (enemies or len(self.queue) > 1): # Boss chờ mọi xe khác bị hạ
+                continue
+            return self.queue.pop(i)
         return None
 
     def get_remaining(self):

@@ -113,6 +113,7 @@ class HomingBullet(Bullet):
 
 class EnemyBullet(Bullet):
     """Đạn thường của địch: bay và va chạm y như Bullet, chỉ khác hình: mũi tên có ngạnh."""
+    DAMAGE = ENEMY_BULLET_DAMAGE
     SIZE = ENEMY_BULLET_SIZE
     OUTLINE = ((1, 0.5), (0.5, 0), (0.56, 0.3), (0, 0.12), (0.2, 0.5), (0, 0.88), (0.56, 0.7), (0.5, 1))
     RAMP = ((190, 0, 40), (255, 30, 60), (255, 70, 90), (255, 225, 225))
@@ -124,9 +125,13 @@ class EnemyBullet(Bullet):
 
 class SniperBullet(EnemyBullet):
     """Hình kim dài có ngạnh ở đuôi."""
+    DAMAGE = SNIPER_BULLET_DAMAGE
     SPEED = SNIPER_BULLET_SPEED
     IMAGE = 'bullet_sniper.png'
     SIZE = (SNIPER_BULLET_LENGTH, 15)
     OUTLINE = ((1, 0.5), (0.62, 0.12), (0.2, 0.26), (0, 0), (0.1, 0.5), (0, 1), (0.2, 0.74), (0.62, 0.88))
     RAMP = ((200, 0, 90), (255, 30, 120), (255, 90, 160), (255, 235, 245))
     GLOW = (42, (220, 20, 85))
+
+class BossBullet(EnemyBullet):
+    DAMAGE = BOSS_BULLET_DAMAGE

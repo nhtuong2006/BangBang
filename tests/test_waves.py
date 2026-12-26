@@ -43,8 +43,10 @@ def go_to_wave(game, number):
 # --- Thành phần các đợt ---
 
 def test_wave_sizes_and_types():
-    assert [sum(wave.values()) for wave in WAVES] == [6, 8, 10, 12, 13]
-    assert [set(wave) for wave in WAVES] == [{"tank"}, {"tank", "kamikaze"}] + [{"tank", "kamikaze", "sniper"}] * 3
+    assert [sum(wave.values()) for wave in WAVES] == [6, 8, 10, 12, 14]
+    assert WAVES[-1]["boss"] == 1 # 13 địch rồi tới boss
+    assert [set(wave) for wave in WAVES] == [{"tank"}, {"tank", "kamikaze"}] + [{"tank", "kamikaze", "sniper"}] * 2 + [
+        {"tank", "kamikaze", "sniper", "boss"}]
 
 
 @pytest.mark.parametrize("number", range(1, 6))

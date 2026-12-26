@@ -181,7 +181,8 @@ def build_background(walls):
         fx=fx, player=player, enemies=enemies, walls=walls, tracks=[], items=[], explosions=[],
         bushes=[Bush(left + 740, top + 432, 256, 256, 'bush1.png'), Bush(left - 30, top + 380, 230, 230, 'bush2.png'),
                 Bush(left + 560, top - 60, 230, 230, 'bush3.png')],
-        player_bullets=flying, enemy_bullets=[], get_camera=lambda: (left, top))
+        player_bullets=flying, enemy_bullets=[], get_camera=lambda: (left, top),
+        get_visible_wreck=lambda: None)
     image = pygame.Surface((WIDTH, HEIGHT)).convert()
     renderer = Renderer(image)
     for _ in range(12): # Đủ để bụi cỏ mờ đi quanh xe

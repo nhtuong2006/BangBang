@@ -17,6 +17,7 @@ RECOIL_TIME = 140
 HIT_FLASH_TIME = 110
 GHOST_TIME = 260
 GHOST_INTERVAL = 35
+SMOKE_INTERVAL = 90
 SHAKE_TIME = 260
 MUZZLE_GLOW = (46, (255, 170, 70))
 SPARK_GLOW = (10, (170, 105, 30))
@@ -59,6 +60,7 @@ class Effects:
         self.flashes = []       # (x, y, góc, lúc bắt đầu)
         self.ghosts = []        # (x, y, hàm vẽ, lúc bắt đầu)
         self.next_ghost_time = 0
+        self.next_smoke_time = 0
         self.fired_at = {}      # tank -> lúc vừa bắn
         self.hit_at = {}        # tank -> lúc vừa trúng đạn
         self.popups = []
@@ -114,6 +116,14 @@ class Effects:
         if self.time >= self.next_ghost_time:
             self.next_ghost_time = self.time + GHOST_INTERVAL
             self.ghosts.append((tank.x, tank.y, tank.body_sprite, tank.body_angle, self.time))
+
+    def smoke(self, tank):
+        """Khói bốc lên từ thân xe hỏng nặng."""
+        if self.time >= self.next_smoke_time:
+            self.next_smoke_time = self.time + SMOKE_INTERVAL
+            reach = tank.size / 5
+            self.throw(SMOKE, tank.x + self.rng.uniform(-reach, reach), tank.y + self.rng.uniform(-reach, reach),
+                       -math.pi / 2 + self.rng.uniform(-0.6, 0.6), (40, 110), (800, 1500), (44, 84), None)
 
     def popup(self, x, y, text, color, size=20):
         self.popups.append(Popup(x + self.rng.uniform(-10, 10), y, text, color, size, self.time))

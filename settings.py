@@ -46,6 +46,9 @@ PLAYER_RING_RADIUS = 53         # Vòng sáng mảnh dưới xe người chơi
 SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
 SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
 SHAKE_DAMAGE = 4
+SHAKE_BOSS_INTRO = 2
+SHAKE_BOSS_DEATH = 12
+BIG_EXPLOSION_SIZE = 330
 POPUP_TIME = 850                # Số sát thương và chữ nhặt đồ bay lên trong bao lâu
 MAX_POPUPS = 40
 SPAWN_FADE_TIME = 500           # Địch mới xuất hiện sẽ hiện dần (chỉ là hình ảnh)
@@ -155,6 +158,28 @@ KAMIKAZE_DAMAGE = 30
 KAMIKAZE_BOOST_SPEED = 3.2
 KAMIKAZE_BOOST_RANGE = 250      # Bắt đầu lao vào khi còn dưới khoảng này
 
+# --- Boss ---
+BOSS_NAME = "TRÙM THIẾT GIÁP"
+BOSS_SIZE = 160
+BOSS_SPEED = 0.9
+BOSS_MAX_HP = 400
+BOSS_SCORE = 100
+BOSS_ATTACK_RANGE = 450         # Còn phải nằm trọn trong khung nhìn mới được ra đòn
+BOSS_KEEP_DISTANCE = (0, 300)   # Không bao giờ lùi; đứng chỗ nào trong tầm này cũng bắn tới được
+BOSS_SPAWN_RANGE = 900          # Không ra quá xa để người chơi kịp thấy màn ra mắt
+BOSS_INTRO_TIME = 1500          # Màn ra mắt: chưa đi, chưa bắn
+BOSS_WINDUP = 800               # Vùng đỏ trên đất hiện bấy lâu trước khi bắn
+BOSS_ATTACK_DELAY = 1400        # Cộng với shoot_cooldown của độ khó thành khoảng cách giữa hai đòn
+BOSS_FAN_COUNT = 5              # Chùm hình quạt
+BOSS_RING_COUNT = 12            # Vòng quanh thân, cách đều 30 độ
+BOSS_FAN_STEP = 24              # Góc giữa hai viên của chùm. Từ 24 độ thì xe 80px lách qua được ở 300px
+BOSS_MUZZLE = 60                # Đạn xuất hiện cách tâm boss chừng này
+BOSS_BULLET_DAMAGE = 10
+BOSS_RAGE_HP_RATIO = 0.5        # Dưới mức này: ra đòn nhanh hơn, gọi Kamikaze, bốc khói
+BOSS_RAGE_SPEEDUP = 0.7         # Khoảng cách giữa hai đòn còn chừng này
+BOSS_SUMMONS = 2                # Số Kamikaze gọi thêm, chỉ một lần
+BOSS_DEATH_TIME = 2000          # Nổ nhiều đợt bấy lâu rồi mới CHIẾN THẮNG
+
 # --- AI ---
 BUSH_SPOT_RANGE = 120           # Bot ở gần hơn mức này thì thấy cả người chơi trong bụi
 SEARCH_DURATION = 4000          # Thời gian tìm quanh vị trí thấy lần cuối
@@ -172,7 +197,7 @@ WAVES = (
     {"tank": 5, "kamikaze": 3},
     {"tank": 5, "kamikaze": 2, "sniper": 3},
     {"tank": 6, "kamikaze": 3, "sniper": 3},
-    {"tank": 6, "kamikaze": 4, "sniper": 3},
+    {"tank": 6, "kamikaze": 4, "sniper": 3, "boss": 1}, # Boss luôn ra sau cùng, khi đã hạ hết xe khác
 )
 TOTAL_ENEMIES = sum(sum(wave.values()) for wave in WAVES)
 WAVE_BREAK = 5000               # Nghỉ giữa hai đợt

@@ -6,9 +6,9 @@ from collections import Counter
 from settings import *
 from game_clock import game_clock
 from tank import Tank
-from enemy import EnemyTank, SniperEnemy, KamikazeEnemy
+from enemy import EnemyTank, SniperEnemy, KamikazeEnemy, BossEnemy
 from wall import Wall, arrange_bricks
-from bullet import Bullet, HomingBullet, SniperBullet
+from bullet import HomingBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
@@ -26,10 +26,10 @@ from ui import GOLD, HP_COLOR
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
 
-# Loại xuất hiện nhiều lần thì dễ được chọn hơn
+# Loại xuất hiện nhiều lần thì dễ được chọn hơn. Boss chỉ ra theo WAVES nên không nằm ở đây
 ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
 
-ENEMY_KINDS = {enemy_class.KIND: enemy_class for enemy_class in ENEMY_TYPES}
+ENEMY_KINDS = {enemy_class.KIND: enemy_class for enemy_class in ENEMY_TYPES + [BossEnemy]}
 
 PICKUP_TEXTS = {"HP": f"+{ITEM_HP_RESTORE} máu", "MP": f"+{ITEM_MP_RESTORE} năng lượng", "STAR": "Bất tử"}
 
@@ -60,6 +60,13 @@ def create_bushes():
     ]
 
 
+# Các đợt nổ khi boss chết: (sau bao nhiêu ms, lệch khỏi tâm theo size boss, nổ to không)
+BOSS_BLASTS = [(0, -0.2, 0.1, False), (250, 0.3, -0.25, False), (500, -0.35, -0.3, False), (720, 0.15, 0.35, False),
+               (940, 0.4, 0.1, False), (1120, -0.3, 0.3, False), (1300, 0, 0, True), (1360, 0.35, -0.35, False),
+               (1420, -0.4, 0.35, False)]
+WRECK_TIME = 1300 # Xác boss biến mất trong vụ nổ to nhất
+
+
 class Game:
     """Toàn bộ trạng thái của một phiên chơi: xử lý sự kiện, cập nhật logic và vẽ."""
 
@@ -76,6 +83,8 @@ class Game:
         self.explosion_frames = [load_image(f'explosion{i}.png', (EXPLOSION_SIZE, EXPLOSION_SIZE)) for i in range(1, 9)]
         if None in self.explosion_frames:
             self.explosion_frames = None
+        self.big_explosion_frames = self.explosion_frames and [
+            load_image(f'explosion{i}.png', (BIG_EXPLOSION_SIZE, BIG_EXPLOSION_SIZE)) for i in range(1, 9)]
 
         self.running = True
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
@@ -99,6 +108,9 @@ class Game:
         self.enemies = []
         self.items = []
         self.explosions = []
+        self.wreck = None # Boss vừa bị hạ, đang nổ dần
+        self.wreck_started = 0
+        self.blasts_left = []
         self.tracks = []
         self.fx.clear()
         self.hud.clear()
@@ -163,7 +175,8 @@ class Game:
     def spawn_enemy(self, enemy_class=None):
         """Thêm một địch vào chỗ trống. Không nói rõ loại thì chọn ngẫu nhiên."""
         enemy_class = enemy_class or self.rng.choice(ENEMY_TYPES)
-        x, y = self.find_spawn_position(enemy_class.SIZE)
+        find_place = self.find_open_spawn if enemy_class is BossEnemy else self.find_spawn_position
+        x, y = find_place(enemy_class.SIZE)
         enemy = enemy_class(x, y)
         self.enemies.append(enemy)
         self.fx.spawned(enemy)
@@ -181,10 +194,19 @@ class Game:
             if not any(rect.colliderect(wall.rect) for wall in self.walls):
                 return x, y
 
+    def find_open_spawn(self, size):
+        """Chỗ sinh cho xe to: chọn trong các ô mà lưới tìm đường biết chắc là đủ rộng để đi ra."""
+        if self.nav.walls is not self.walls:
+            self.build_nav()
+        grid = self.nav.grid(size)
+        distances = {point: math.dist(point, (self.player.x, self.player.y)) for point in map(grid.center, grid.free_list)}
+        far = [point for point, distance in distances.items() if distance >= MIN_SPAWN_DISTANCE]
+        return self.rng.choice([point for point in far if distances[point] <= BOSS_SPAWN_RANGE] or far)
+
     def build_nav(self):
         """Dựng sẵn lưới tìm đường cho mọi loại địch để không bị khựng giữa trận."""
         self.nav = NavMap(self.walls)
-        for enemy_class in set(ENEMY_TYPES):
+        for enemy_class in ENEMY_KINDS.values():
             self.nav.grid(enemy_class.SIZE)
 
     def separate_enemies(self):
@@ -200,8 +222,13 @@ class Game:
                 angle = math.atan2(dy, dx) + math.radians(30)
                 force = min(ENEMY_PUSH_SPEED, overlap / 2)
                 push_x, push_y = math.cos(angle) * force, math.sin(angle) * force
-                a.push(-push_x, -push_y, self.walls)
-                b.push(push_x, push_y, self.walls)
+                # Boss đứng yên, xe kia chịu cả phần đẩy của nó
+                if not a.IMMOVABLE:
+                    share = 2 if b.IMMOVABLE else 1
+                    a.push(-push_x * share, -push_y * share, self.walls)
+                if not b.IMMOVABLE:
+                    share = 2 if a.IMMOVABLE else 1
+                    b.push(push_x * share, push_y * share, self.walls)
 
     def update(self, command, dt):
         """Cập nhật một khung hình kéo dài dt mili giây. command: lệnh của người chơi."""
@@ -215,10 +242,10 @@ class Game:
             game_clock.tick(dt)
             self.update_playing(command)
 
-    def add_explosion(self, x, y):
+    def add_explosion(self, x, y, big=False):
         self.fx.explosion(x, y)
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
-            self.explosions.append(Explosion(x, y, self.explosion_frames))
+            self.explosions.append(Explosion(x, y, self.big_explosion_frames if big else self.explosion_frames))
 
     def damage_player(self, amount, source_angle=None, source=None):
         """Mọi sát thương lên người chơi đều đi qua đây để khiên và bất tử luôn có tác dụng.
@@ -314,6 +341,8 @@ class Game:
                     self.damage_player(KAMIKAZE_DAMAGE, math.atan2(enemy.y - self.player.y, enemy.x - self.player.x), enemy.KIND)
                     self.enemies.remove(enemy)
                     self.count_kill()
+            elif isinstance(enemy, BossEnemy):
+                self.update_boss(enemy)
 
         self.separate_enemies()
 
@@ -335,13 +364,16 @@ class Game:
                     if enemy.controller:
                         enemy.controller.on_hit(bullet, current_time)
                     if enemy.hp <= 0:
-                        self.add_explosion(enemy.x, enemy.y)
+                        if isinstance(enemy, BossEnemy):
+                            self.start_finale(enemy, current_time)
+                        else:
+                            self.add_explosion(enemy.x, enemy.y)
                         if self.rng.random() < ITEM_DROP_CHANCE:
                             item_type = self.rng.choice(["HP", "MP", "STAR"])
                             self.items.append(Item(enemy.x, enemy.y, item_type))
                         self.enemies.remove(enemy)
-                        self.score += SCORE_PER_KILL
-                        self.fx.popup(enemy.x, enemy.y, f"+{SCORE_PER_KILL}", GOLD, 26)
+                        self.score += enemy.SCORE
+                        self.fx.popup(enemy.x, enemy.y, f"+{enemy.SCORE}", GOLD, 26)
                         self.count_kill()
                     break
 
@@ -374,8 +406,7 @@ class Game:
             distance = math.hypot(bullet.x - self.player.x, bullet.y - self.player.y)
             if distance < (self.player.size // 2) + bullet.radius:
                 hit_something = True
-                damage = SNIPER_BULLET_DAMAGE if isinstance(bullet, SniperBullet) else ENEMY_BULLET_DAMAGE
-                self.damage_player(damage, math.atan2(-bullet.dy, -bullet.dx), bullet.shooter)
+                self.damage_player(bullet.DAMAGE, math.atan2(-bullet.dy, -bullet.dx), bullet.shooter)
 
             if hit_something:
                 self.enemy_bullets.remove(bullet)
@@ -388,8 +419,50 @@ class Game:
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
         if self.player.hp <= 0:
             self.game_state = "GAME_OVER"
+        elif self.wreck:
+            self.update_finale(current_time)
         elif self.waves.is_cleared(self.enemies):
             self.finish_wave(current_time)
+
+    def update_boss(self, boss):
+        """Những gì boss gây ra ngoài việc đi và bắn: rung lúc ra mắt, bốc khói, gọi Kamikaze."""
+        if boss.is_intro():
+            self.fx.add_shake(SHAKE_BOSS_INTRO)
+        if boss.is_raging():
+            self.fx.smoke(boss)
+        for _ in range(boss.take_summons()):
+            self.spawn_enemy(KamikazeEnemy)
+            self.waves.total += 1
+
+    def start_finale(self, boss, now):
+        self.wreck, self.wreck_started = boss, now
+        self.blasts_left = list(BOSS_BLASTS)
+
+    def update_finale(self, now):
+        """Boss nổ nhiều đợt rồi mới thắng. Gọi sau khi xét hết máu nên chết cùng lúc với boss vẫn là thua."""
+        self.enemy_bullets.clear() # Không còn gì hại được người chơi nữa
+        for enemy in self.enemies:
+            self.add_explosion(enemy.x, enemy.y)
+            self.count_kill()
+        self.enemies.clear()
+
+        elapsed = now - self.wreck_started
+        while self.blasts_left and elapsed >= self.blasts_left[0][0]:
+            _, x, y, big = self.blasts_left.pop(0)
+            self.add_explosion(self.wreck.x + x * BOSS_SIZE, self.wreck.y + y * BOSS_SIZE, big)
+            if big:
+                self.fx.add_shake(SHAKE_BOSS_DEATH)
+        if elapsed >= BOSS_DEATH_TIME:
+            self.game_state = "VICTORY"
+
+    def get_boss(self):
+        return next((enemy for enemy in self.enemies if isinstance(enemy, BossEnemy)), None)
+
+    def get_visible_wreck(self):
+        """Xác boss, còn nằm đó cho tới vụ nổ to nhất."""
+        if self.wreck and game_clock.get_ticks() - self.wreck_started < WRECK_TIME:
+            return self.wreck
+        return None
 
     def finish_wave(self, now):
         """Hạ hết địch của một đợt: thắng nếu là đợt cuối, không thì hồi sức và nghỉ."""

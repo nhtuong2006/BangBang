@@ -25,6 +25,7 @@ class BaseTank:
     TURRET_ZOOM = ENEMY_TURRET_ZOOM # Cạnh ảnh tháp pháo so với SIZE
     TURRET_MOUNT = ENEMY_BODY_MOUNT # Lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với SIZE
     FALLBACK_COLOR = BLUE           # Màu thân xe khi thiếu ảnh
+    TINT = None                     # Màu phủ lên ảnh thân và tháp pháo
 
     def __init__(self, x, y):
         self.x = x
@@ -112,6 +113,10 @@ class BaseTank:
         back = self.size * self.TURRET_MOUNT
         return (self.x - math.cos(heading) * back, self.y - math.sin(heading) * back)
 
+    def get_aim_origin(self):
+        """Điểm mà AI ngắm và đường đạn bắt đầu từ đó."""
+        return self.get_turret_pivot()
+
     def get_muzzle(self, walls, max_length=None):
         length = TURRET_BARREL * self.size * self.TURRET_ZOOM / SPRITE_SIZE
         if max_length is not None:
@@ -127,8 +132,15 @@ class BaseTank:
     def load_body(self):
         def create():
             image = load_image(self.BODY_IMAGE, (self.size, self.size)) or self.make_fallback_body()
-            return Sprite(image, rotate=rotate_body)
-        return shared_sprite((self.BODY_IMAGE, self.size), create)
+            return Sprite(self.apply_tint(image), rotate=rotate_body)
+        return shared_sprite((self.BODY_IMAGE, self.size, self.TINT), create)
+
+    def apply_tint(self, image):
+        if self.TINT is None:
+            return image
+        image = image.copy() # Ảnh gốc dùng chung với xe khác
+        image.fill(self.TINT, special_flags=pygame.BLEND_RGB_MULT)
+        return image
 
     def load_turret(self):
         side = round(self.size * self.TURRET_ZOOM)
@@ -140,8 +152,8 @@ class BaseTank:
                 image = pygame.Surface((side, side), pygame.SRCALPHA)
                 pygame.draw.circle(image, RED, pivot, side // 6)
                 pygame.draw.rect(image, RED, (pivot[0], pivot[1] - 5, side - pivot[0], 10))
-            return Sprite(image, pivot)
-        return shared_sprite((self.TURRET_IMAGE, side), create)
+            return Sprite(self.apply_tint(image), pivot)
+        return shared_sprite((self.TURRET_IMAGE, side, self.TINT), create)
 
     def draw_body(self, surface, draw_x, draw_y, alpha=255):
         self.body_sprite.draw(surface, draw_x, draw_y, self.body_angle, alpha)

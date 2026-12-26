@@ -19,6 +19,7 @@ RETREAT = "RETREAT"     # Yếu máu, núp sau tường một lúc
 
 ARRIVE_DISTANCE = 20    # Coi như đã tới nơi
 WAYPOINT_DISTANCE = 8
+SPOT_DISTANCE = 1       # Chỗ bắn của boss có khi rất hẹp nên phải tới sát
 LOOK_AHEAD = 24         # Khoảng kiểm tra trước khi bước ngang lúc đang bắn
 
 
@@ -47,19 +48,23 @@ def is_in_view(tank, view):
 
 
 def aim_at(tank, player):
-    """Góc và khoảng cách từ trục tháp pháo tới người chơi."""
-    x, y = tank.get_turret_pivot()
+    """Góc và khoảng cách từ chỗ bắn (thường là trục tháp pháo) tới người chơi."""
+    x, y = tank.get_aim_origin()
     return math.atan2(player.y - y, player.x - x), math.hypot(player.x - x, player.y - y)
 
 
 def is_shot_clear(tank, player, angle_rad, walls):
     """Đạn bắn theo góc này tới được chỗ người chơi mà không quẹt tường (tính cả bề rộng viên đạn)."""
-    x, y = tank.get_turret_pivot()
+    return is_path_clear(tank.get_aim_origin(), player, angle_rad, walls)
+
+
+def is_path_clear(start, player, angle_rad, walls, margin=0):
+    x, y = start
     distance = math.hypot(player.x - x, player.y - y) - player.size // 2 - BULLET_RADIUS
     if distance <= 0:
         return True
     end = (x + math.cos(angle_rad) * distance, y + math.sin(angle_rad) * distance)
-    width = 2 * BULLET_RADIUS + 2
+    width = 2 * (BULLET_RADIUS + margin) + 2
     return not any(wall.rect.inflate(width, width).clipline((x, y), end) for wall in walls)
 
 
@@ -89,6 +94,9 @@ class BotBrain:
         self.detour_until = 0
         self.anchor = (tank.x, tank.y)  # Để phát hiện đứng yên
         self.anchor_time = None
+
+        self.firing_spot = None         # Chỗ đứng bắn tới người chơi, chỉ dùng cho xe HUNTS
+        self.next_spot_time = 0
 
         self.strafe_side = rng.choice((-1, 1))
         self.next_strafe_flip = 0
@@ -121,7 +129,8 @@ class BotBrain:
     # --- Nhìn và chuyển trạng thái ---
     def look(self, world):
         saw_player = self.sees_player
-        self.sees_player = can_see(self.tank, world.player, world.walls)
+        self.sees_player = (can_see(self.tank, world.player, world.walls)
+                            or (self.tank.HUNTS and not world.player.is_concealed()))
         if self.sees_player:
             self.last_seen = (world.player.x, world.player.y)
             if not saw_player:
@@ -183,6 +192,8 @@ class BotBrain:
 
     def choose_move(self, world):
         """Hướng muốn đi trong khung hình này, (0, 0) nếu muốn đứng yên."""
+        if self.tank.is_rooted():
+            return (0, 0)
         if self.detour is not None:
             if world.now < self.detour_until and not self.is_at(self.detour):
                 return self.direction_to(self.detour)
@@ -190,6 +201,8 @@ class BotBrain:
 
         if self.state == ATTACK and not self.tank.RAMS:
             return self.strafe(world)
+        if self.state == CHASE and self.tank.HUNTS:
+            return self.go_to_firing_spot(world)
         if self.state in (CHASE, ATTACK):
             return self.navigate((world.player.x, world.player.y), world) or (0, 0)
 
@@ -205,6 +218,43 @@ class BotBrain:
                 self.search_until = world.now + SEARCH_DURATION
             return (0, 0)
         return move
+
+    def go_to_firing_spot(self, world):
+        if world.now >= self.next_spot_time:
+            self.next_spot_time = world.now + PATH_INTERVAL
+            self.firing_spot = self.find_firing_spot(world)
+        goal = self.firing_spot or (world.player.x, world.player.y)
+        return self.navigate(goal, world, SPOT_DISTANCE) or (0, 0)
+
+    def find_firing_spot(self, world):
+        """Ô gần nhất mà đứng đó bắn tới được người chơi và hiện trọn trên màn hình của họ.
+
+        Xe to không vào được khe hẹp như người chơi. Đi tới ô gần họ nhất thì có thể kẹt sau góc tường.
+        """
+        tank, player, grid = self.tank, world.player, self.grid(world)
+        reach = tank.KEEP_DISTANCE[1]
+
+        def is_good(spot, margin):
+            if math.dist(spot, (player.x, player.y)) > reach:
+                return False
+            body = pygame.Rect(0, 0, tank.size, tank.size)
+            body.center = spot
+            angle = math.atan2(player.y - spot[1], player.x - spot[0])
+            return (world.view.contains(body.inflate(2 * margin, 2 * margin))
+                    and is_path_clear(spot, player, angle, world.walls, margin))
+
+        spots = sorted(map(grid.center, grid.free_list), key=self.distance_to)
+        # Chừa dư vài pixel vì xe không bao giờ dừng đúng tâm ô. Chỗ quá hẹp thì đành chọn sát sao
+        for margin in (2 * SPOT_DISTANCE, 0):
+            if self.firing_spot and is_good(self.firing_spot, margin):
+                return self.firing_spot # Không đổi ý giữa đường khi chỗ cũ vẫn dùng được
+            for spot in spots:
+                if is_good(spot, margin):
+                    return spot
+        return None
+
+    def distance_to(self, point):
+        return math.dist((self.tank.x, self.tank.y), point)
 
     def pick_goal(self, world):
         grid = self.grid(world)
@@ -304,6 +354,9 @@ class BotBrain:
     def choose_aim(self, move, world):
         """Trả về (góc nòng súng, có bắn không). Nòng xoay dần chứ không quay ngay lập tức."""
         tank, player = self.tank, world.player
+        if tank.locked_angle is not None and tank.HUNTS:
+            # Đòn của boss đã báo trước thì ra tới cùng, trừ khi nó không còn trên màn hình
+            return tank.locked_angle, world.view.contains(tank.get_rect().inflate(-20, -20))
         if tank.locked_angle is not None:
             # Đã khóa hướng bắn: giữ lệnh bắn, chỉ hủy khi mất dấu hoặc vướng tường
             return tank.locked_angle, self.state == ATTACK and is_shot_clear(tank, player, tank.locked_angle, world.walls)
