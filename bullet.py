@@ -2,16 +2,16 @@ import pygame
 import math
 from settings import *
 from game_clock import game_clock
-from assets import load_image
+from assets import load_bullet_sprite
 
 def hits_wall(x, y, radius, walls):
     rect = pygame.Rect(x - radius, y - radius, radius * 2, radius * 2)
     return any(rect.colliderect(wall.rect) for wall in walls)
 
 def muzzle_position(x, y, angle_rad, length, walls):
-    """Vị trí đầu nòng, tính từ tâm xe (x, y).
+    """Vị trí đầu nòng, tính từ trục tháp pháo (x, y).
 
-    Dò dần từ tâm ra và dừng trước bức tường đầu tiên, để đạn không xuất hiện
+    Dò dần từ trục ra và dừng trước bức tường đầu tiên, để đạn không xuất hiện
     bên trong hoặc phía sau tường khi xe đứng sát tường.
     """
     steps = max(1, math.ceil(length / 5))
@@ -27,7 +27,7 @@ def muzzle_position(x, y, angle_rad, length, walls):
 class Bullet:
     SPEED = BULLET_SPEED
     IMAGE = 'bullet.png'
-    IMAGE_SIZE = (BULLET_RADIUS * 3, BULLET_RADIUS * 2)
+    IMAGE_LENGTH = BULLET_LENGTH
     FALLBACK_COLOR = YELLOW # Màu hình tròn dự phòng khi thiếu ảnh
 
     def __init__(self, x, y, angle_rad):
@@ -39,7 +39,7 @@ class Bullet:
         self.dx = math.cos(angle_rad) * self.speed
         self.dy = math.sin(angle_rad) * self.speed
 
-        self.image = load_image(self.IMAGE, self.IMAGE_SIZE)
+        self.sprite = load_bullet_sprite(self.IMAGE, self.IMAGE_LENGTH)
 
     def is_blocked(self, walls):
         """Đạn chạm tường hoặc bay ra ngoài map."""
@@ -51,20 +51,16 @@ class Bullet:
         self.y += self.dy
 
     def draw(self, surface, offset_x, offset_y):
-        draw_x = int(self.x - offset_x)
-        draw_y = int(self.y - offset_y)
-
-        if self.image:
-            # Tính toán góc bay hiện tại để xoay ảnh đạn
-            angle_deg = math.degrees(math.atan2(self.dy, self.dx))
-            rotated_image = pygame.transform.rotate(self.image, -angle_deg)
-            img_rect = rotated_image.get_rect(center=(draw_x, draw_y))
-            surface.blit(rotated_image, img_rect)
+        draw_x = self.x - offset_x
+        draw_y = self.y - offset_y
+        if self.sprite:
+            self.sprite.draw(surface, draw_x, draw_y, math.degrees(math.atan2(self.dy, self.dx)))
         else:
-            pygame.draw.circle(surface, self.FALLBACK_COLOR, (draw_x, draw_y), self.radius)
+            pygame.draw.circle(surface, self.FALLBACK_COLOR, (int(draw_x), int(draw_y)), self.radius)
 
 class HomingBullet(Bullet):
     IMAGE = 'follow.png'
+    IMAGE_LENGTH = HOMING_BULLET_LENGTH
     FALLBACK_COLOR = (255, 0, 255)
 
     def __init__(self, x, y, angle_rad):
@@ -109,5 +105,5 @@ class HomingBullet(Bullet):
 class SniperBullet(Bullet):
     SPEED = SNIPER_BULLET_SPEED
     IMAGE = 'bullet_sniper.png'
-    IMAGE_SIZE = (BULLET_RADIUS * 6, BULLET_RADIUS * 2) # Đạn bắn tỉa thon và dài hơn
+    IMAGE_LENGTH = SNIPER_BULLET_LENGTH
     FALLBACK_COLOR = (0, 255, 255)

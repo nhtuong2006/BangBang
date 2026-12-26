@@ -56,6 +56,9 @@ HOMING_COST = 15
 BODY_TURN_SPEED = 8             # Số độ thân xe xoay được tối đa mỗi khung hình
 
 # --- Đạn ---
+BULLET_LENGTH = 36              # Chiều dài hình vẽ, không ảnh hưởng va chạm
+HOMING_BULLET_LENGTH = 40
+SNIPER_BULLET_LENGTH = 64
 BULLET_RADIUS = 20
 BULLET_SPEED = 7                # Tốc độ rời nòng của đạn thường và đạn đuổi
 HOMING_BULLET_SPEED = 5         # Tốc độ khi đạn đuổi đã khóa mục tiêu
