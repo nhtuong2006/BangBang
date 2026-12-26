@@ -9,12 +9,17 @@ class EnemyTank(BaseTank):
     TURRET_IMAGE = 'enemy_turret.png'
     TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3)
     BULLET_CLASS = Bullet
-    STOP_DISTANCE = 0 # Đứng lại để bắn khi cách người chơi dưới mức này
+    # Tính cách của AI (xem ai.py)
+    SIGHT_RANGE = ENEMY_SIGHT_RANGE
+    ATTACK_RANGE = ENEMY_ATTACK_RANGE
+    KEEP_DISTANCE = ENEMY_KEEP_DISTANCE
+    CAN_RETREAT = True
+    RAMS = False # True: lao vào người chơi thay vì bắn
 
     def __init__(self, x, y):
         super().__init__(x, y)
         self.last_shot_time = game_clock.get_ticks()
-        self.shoot_delay = ENEMY_SHOOT_COOLDOWN
+        self.shoot_delay = DIFFICULTIES[DEFAULT_DIFFICULTY]["shoot_cooldown"]
         self.controller = None # Nguồn ra lệnh, Game sẽ gắn vào
 
     def fire(self, command, walls):
@@ -44,12 +49,19 @@ class SniperEnemy(EnemyTank):
     BODY_IMAGE = 'sniper_body.png'
     TURRET_SCALE = (SNIPER_TURRET_LENGTH, 0.25)
     BULLET_CLASS = SniperBullet
-    STOP_DISTANCE = SNIPER_STOP_DISTANCE
+    SIGHT_RANGE = SNIPER_SIGHT_RANGE
+    ATTACK_RANGE = SNIPER_ATTACK_RANGE
+    KEEP_DISTANCE = SNIPER_KEEP_DISTANCE
+    MAX_HP = SNIPER_MAX_HP
 
 class KamikazeEnemy(EnemyTank):
     SIZE = KAMIKAZE_SIZE
     SPEED = KAMIKAZE_SPEED
+    MAX_HP = KAMIKAZE_MAX_HP
     BODY_IMAGE = 'kamikaze_body.png'
+    ATTACK_RANGE = KAMIKAZE_BOOST_RANGE
+    CAN_RETREAT = False
+    RAMS = True
 
     def load_turret(self):
         return pygame.Surface((0, 0), pygame.SRCALPHA) # Xe cảm tử không có nòng súng

@@ -76,6 +76,8 @@ def test_enemy_bullet_does_not_start_inside_wall(screen):
 def test_enemy_on_top_of_player_still_hits(game, enemy_type, gap):
     enemy = enemy_type(game.player.x + gap, game.player.y)
     enemy.last_shot_time = float("-inf")
+    enemy.speed = 0 # Đứng yên đè lên người chơi
     game.enemies.append(enemy)
-    game.update(Keys(), 16)
+    for _ in range(100): # Đủ cho thời gian phản xạ và tia ngắm
+        game.update(Keys(), 16)
     assert game.player.hp < PLAYER_MAX_HP

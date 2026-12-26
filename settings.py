@@ -74,18 +74,46 @@ ENEMY_PUSH_SPEED = 0.7          # Lực đẩy tối đa mỗi khung hình khi h
 ENEMY_SPEED = 1.0
 ENEMY_SIZE = 100
 ENEMY_TURRET_LENGTH = 1.2
-ENEMY_MAX_HP = 30
-ENEMY_SHOOT_COOLDOWN = 2000
+ENEMY_TURRET_TURN_SPEED = 10    # Số độ nòng súng của bot xoay được mỗi khung hình
+ENEMY_MAX_HP = 40               # Trúng 2 viên còn 25% (đủ để RETREAT), viên thứ 3 thì chết
 ENEMY_BULLET_DAMAGE = 10
+ENEMY_SIGHT_RANGE = 600
+ENEMY_ATTACK_RANGE = 350
+ENEMY_KEEP_DISTANCE = (180, 300) # Khoảng cách (gần nhất, xa nhất) muốn giữ khi đánh
 
 SNIPER_SIZE = 80
 SNIPER_TURRET_LENGTH = 1.5
-SNIPER_STOP_DISTANCE = 500      # Bắn tỉa dừng lại khi cách người chơi dưới mức này
+SNIPER_MAX_HP = 40
 SNIPER_BULLET_DAMAGE = 20
+SNIPER_SIGHT_RANGE = 700
+SNIPER_ATTACK_RANGE = 700
+SNIPER_KEEP_DISTANCE = (450, 600)
 
 KAMIKAZE_SIZE = 100
 KAMIKAZE_SPEED = 2.6            # Nhanh hơn người chơi: phải bắn hạ hoặc lướt để né
+KAMIKAZE_MAX_HP = 30
 KAMIKAZE_DAMAGE = 30
+KAMIKAZE_BOOST_RANGE = 250      # Bắt đầu lao vào khi còn dưới khoảng này
+
+# --- AI ---
+BUSH_SPOT_RANGE = 120           # Bot ở gần hơn mức này thì thấy cả người chơi trong bụi
+SEARCH_DURATION = 4000          # Thời gian tìm quanh vị trí thấy lần cuối
+SEARCH_RADIUS = 200
+HIT_SEARCH_DISTANCE = 400       # Bị bắn lén: đi tìm ngược hướng đạn chừng này
+RETREAT_HP_RATIO = 0.3
+RETREAT_DURATION = 4000
+RETREAT_RANGE = 200             # Chỉ rút tới chỗ khuất trong quãng đường này
+PATH_INTERVAL = 500             # Mỗi bot tính lại đường không dày hơn mức này
+STUCK_TIME = 1000               # Muốn đi mà đứng yên quá mức này thì tìm lối khác
+
+# reaction: từ lúc thấy đến lúc được bắn (ms); aim_error: độ lệch tối đa (độ);
+# shoot_cooldown: thời gian giữa hai phát bắn (ms)
+DIFFICULTIES = {
+    "Dễ": {"reaction": 700, "aim_error": 12, "shoot_cooldown": 2600},
+    "Vừa": {"reaction": 400, "aim_error": 7, "shoot_cooldown": 2000},
+    "Khó": {"reaction": 200, "aim_error": 3, "shoot_cooldown": 1500},
+}
+DEFAULT_DIFFICULTY = "Vừa"
 
 # --- Vật phẩm ---
 ITEM_DROP_CHANCE = 0.3

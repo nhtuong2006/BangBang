@@ -57,9 +57,11 @@ def test_enemy_cannot_leave_map(screen, enemy_type, angle_deg):
 
 
 def test_sniper_stops_near_player_but_normal_tank_keeps_coming(game):
-    x = game.player.x - SNIPER_STOP_DISTANCE + 50
+    x = game.player.x - 520
     sniper, tank = SniperEnemy(x, 1000), EnemyTank(x, 1300)
     game.enemies = [sniper, tank]
-    game.update(Keys(), 16)
-    assert sniper.x == x
+    for _ in range(60):
+        game.update(Keys(), 16)
+    nearest, farthest = SNIPER_KEEP_DISTANCE
+    assert nearest - 5 <= math.hypot(sniper.x - game.player.x, sniper.y - game.player.y) <= farthest + 5
     assert tank.x > x

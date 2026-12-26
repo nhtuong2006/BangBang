@@ -11,7 +11,8 @@ from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
-from ai import ChaseBrain, World
+from ai import BotBrain, World
+from pathfinding import NavMap
 from player_input import PlayerInput
 from assets import load_image
 
@@ -42,8 +43,10 @@ def create_bushes():
 class Game:
     """Toàn bộ trạng thái của một phiên chơi: xử lý sự kiện, cập nhật logic và vẽ."""
 
-    def __init__(self, screen):
+    def __init__(self, screen, rng=None):
         self.screen = screen
+        self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
+        self.difficulty = DEFAULT_DIFFICULTY
         self.font = pygame.font.SysFont('tahoma', 36)
         self.large_font = pygame.font.SysFont('tahoma', 80, bold=True)
         self.small_font = pygame.font.SysFont('tahoma', 24)
@@ -61,6 +64,7 @@ class Game:
         self.running = True
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
         self.walls = create_walls()
+        self.nav = None
         self.bushes = create_bushes()
         self.reset()
 
@@ -117,7 +121,7 @@ class Game:
     def spawn_enemy(self):
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
         enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
-        selected_enemy_class = random.choice(enemy_types)
+        selected_enemy_class = self.rng.choice(enemy_types)
         x, y = self.find_spawn_position(selected_enemy_class.SIZE)
         self.enemies.append(selected_enemy_class(x, y))
         self.enemies_spawned += 1
@@ -126,8 +130,8 @@ class Game:
         """Tìm chỗ trống nằm trọn trong map, không chạm tường và đủ xa người chơi."""
         half_size = size // 2
         while True:
-            x = random.randint(half_size, MAP_WIDTH - half_size)
-            y = random.randint(half_size, MAP_HEIGHT - half_size)
+            x = self.rng.randint(half_size, MAP_WIDTH - half_size)
+            y = self.rng.randint(half_size, MAP_HEIGHT - half_size)
             if math.hypot(x - self.player.x, y - self.player.y) < MIN_SPAWN_DISTANCE:
                 continue
             rect = pygame.Rect(x - half_size, y - half_size, size, size)
@@ -204,7 +208,9 @@ class Game:
                 self.player.is_hidden = True
                 break
 
-        world = World(self.player, self.walls, current_time)
+        if self.nav is None or self.nav.walls is not self.walls:
+            self.nav = NavMap(self.walls)
+        world = World(self.player, self.walls, self.nav, current_time)
 
         for enemy in self.enemies[:]:
             enemy.is_hidden = False
@@ -217,7 +223,9 @@ class Game:
                     break
 
             if enemy.controller is None:
-                enemy.controller = ChaseBrain(enemy, random)
+                difficulty = DIFFICULTIES[self.difficulty]
+                enemy.controller = BotBrain(enemy, self.rng, difficulty)
+                enemy.shoot_delay = difficulty["shoot_cooldown"]
             enemy_command = enemy.controller.think(world)
             self.enemy_bullets.extend(enemy.update(enemy_command, self.walls, self.tracks))
 
@@ -244,10 +252,12 @@ class Game:
                 if distance < (enemy.size // 2) + bullet.radius:
                     enemy.hp -= PLAYER_BULLET_DAMAGE
                     hit_something = True
+                    if enemy.controller:
+                        enemy.controller.on_hit(bullet, current_time)
                     if enemy.hp <= 0:
                         self.add_explosion(enemy.x, enemy.y)
-                        if random.random() < ITEM_DROP_CHANCE:
-                            item_type = random.choice(["HP", "MP", "STAR"])
+                        if self.rng.random() < ITEM_DROP_CHANCE:
+                            item_type = self.rng.choice(["HP", "MP", "STAR"])
                             self.items.append(Item(enemy.x, enemy.y, item_type))
                         self.enemies.remove(enemy)
                         self.score += SCORE_PER_KILL

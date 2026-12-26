@@ -1,48 +1,303 @@
-"""AI của địch: nhìn thế giới và trả về Command. Không vẽ gì để dễ test."""
+"""AI của địch: nhìn thế giới và trả về Command. Không vẽ gì để dễ test.
+
+Khác biệt giữa các loại địch (tầm nhìn, tầm bắn, có rút lui không...) là thuộc tính
+của lớp tank trong enemy.py, nên thêm loại mới không cần sửa file này.
+"""
 import math
 from dataclasses import dataclass
 from command import Command
+from effects import turn_towards
+from pathfinding import NavMap
+from settings import *
+
+PATROL = "PATROL"       # Đi giữa các điểm ngẫu nhiên
+CHASE = "CHASE"         # Thấy người chơi, đuổi tới tầm bắn
+ATTACK = "ATTACK"       # Trong tầm và không vướng tường: bắn
+SEARCH = "SEARCH"       # Mất dấu, tìm quanh vị trí thấy lần cuối
+RETREAT = "RETREAT"     # Yếu máu, núp sau tường một lúc
+
+ARRIVE_DISTANCE = 20    # Coi như đã tới nơi
+WAYPOINT_DISTANCE = 8
+LOOK_AHEAD = 24         # Khoảng kiểm tra trước khi bước ngang lúc đang bắn
 
 
 @dataclass
 class World:
-    """Những gì một bot được phép biết trong một khung hình."""
+    """Những gì AI cần biết về ván đấu trong một khung hình."""
     player: object
     walls: list
+    nav: NavMap
     now: float
 
 
-class ChaseBrain:
-    """Đi thẳng về phía người chơi, đụng tường hoặc mất dấu thì rẽ ngẫu nhiên."""
+def can_see(tank, player, walls):
+    distance = math.hypot(player.x - tank.x, player.y - tank.y)
+    if distance > tank.SIGHT_RANGE:
+        return False
+    if player.is_concealed() and distance >= BUSH_SPOT_RANGE:
+        return False
+    return not any(wall.rect.clipline(tank.x, tank.y, player.x, player.y) for wall in walls)
 
-    def __init__(self, tank, rng):
+
+def is_shot_clear(tank, player, angle_rad, walls):
+    """Đạn bắn theo góc này tới được chỗ người chơi mà không quẹt tường (tính cả bề rộng viên đạn)."""
+    distance = math.hypot(player.x - tank.x, player.y - tank.y) - player.size // 2 - BULLET_RADIUS
+    if distance <= 0:
+        return True
+    end = (tank.x + math.cos(angle_rad) * distance, tank.y + math.sin(angle_rad) * distance)
+    width = 2 * BULLET_RADIUS + 2
+    return not any(wall.rect.inflate(width, width).clipline((tank.x, tank.y), end) for wall in walls)
+
+
+class BotBrain:
+    def __init__(self, tank, rng, difficulty):
         self.tank = tank
         self.rng = rng
-        self.avoid_until = 0
-        self.avoid_angle = 0
-        self.last_position = None
+        self.reaction = difficulty["reaction"]
+        self.max_aim_error = difficulty["aim_error"]
+        self.state = PATROL
 
+        self.sees_player = False
+        self.seen_since = 0             # Bắt đầu thấy người chơi từ lúc nào
+        self.last_seen = None
+
+        self.goal = None                # Điểm muốn tới khi PATROL, SEARCH, RETREAT
+        self.search_center = None
+        self.search_until = None        # None = chưa tới nơi cần tìm
+        self.retreat_until = 0
+        self.has_retreated = False
+        self.next_cover_check = 0
+
+        self.path = []
+        self.path_goal = None
+        self.next_path_time = None      # Ngẫu nhiên ở lần đầu để các bot không cùng tính một lúc
+        self.detour = None              # Điểm tạm để thoát ra khi bị kẹt
+        self.detour_until = 0
+        self.anchor = (tank.x, tank.y)  # Để phát hiện đứng yên
+        self.anchor_time = None
+
+        self.strafe_side = rng.choice((-1, 1))
+        self.next_strafe_flip = 0
+        self.aim_error = self.roll_aim_error()
+        self.aimed_shot = tank.last_shot_time # Phát bắn gần nhất đã tính độ lệch
+
+    # ------------------------------------------------------------------
     def think(self, world):
+        if self.next_path_time is None:
+            self.next_path_time = world.now + self.rng.uniform(0, PATH_INTERVAL)
+            self.anchor_time = world.now
+
+        self.look(world)
+        self.update_state(world)
+        move = self.choose_move(world)
+        self.watch_for_stuck(move, world)
+        aim, fire = self.choose_aim(move, world)
+        distance = math.hypot(world.player.x - self.tank.x, world.player.y - self.tank.y)
+        return Command(*move, aim=aim, aim_distance=distance if fire else None, fire=fire)
+
+    def on_hit(self, bullet, now):
+        """Bị bắn trúng khi chưa thấy ai: đi tìm ngược theo hướng đạn."""
+        if self.sees_player or self.state == RETREAT:
+            return
+        speed = math.hypot(bullet.dx, bullet.dy)
+        self.start_search((self.tank.x - bullet.dx / speed * HIT_SEARCH_DISTANCE,
+                           self.tank.y - bullet.dy / speed * HIT_SEARCH_DISTANCE))
+
+    # --- Nhìn và chuyển trạng thái ---
+    def look(self, world):
+        saw_player = self.sees_player
+        self.sees_player = can_see(self.tank, world.player, world.walls)
+        if self.sees_player:
+            self.last_seen = (world.player.x, world.player.y)
+            if not saw_player:
+                self.seen_since = world.now
+
+    def update_state(self, world):
+        if self.state == RETREAT:
+            found_in_cover = self.goal is None and self.sees_player
+            if world.now < self.retreat_until and not found_in_cover:
+                return
+            self.start_search(self.last_seen) # Quay lại đánh
+
+        if self.sees_player:
+            if self.start_retreat(world):
+                return
+            self.state = ATTACK if self.can_attack(world) else CHASE
+        elif self.state in (CHASE, ATTACK):
+            self.start_search(self.last_seen)
+        elif self.state == SEARCH and self.search_until is not None and world.now >= self.search_until:
+            self.state = PATROL
+            self.goal = None
+
+    def can_attack(self, world):
         tank, player = self.tank, world.player
-        hidden = player.is_concealed()
-        aim = math.atan2(player.y - tank.y, player.x - tank.x)
-        distance = math.hypot(player.x - tank.x, player.y - tank.y)
+        dx, dy = player.x - tank.x, player.y - tank.y
+        return (math.hypot(dx, dy) <= tank.ATTACK_RANGE
+                and is_shot_clear(tank, player, math.atan2(dy, dx), world.walls))
 
-        if world.now > self.avoid_until:
-            if hidden:
-                self.avoid(world.now + 2000)
-            elif self.last_position == (tank.x, tank.y) and distance >= tank.STOP_DISTANCE:
-                self.avoid(world.now + 1000)
-        self.last_position = (tank.x, tank.y)
+    def start_search(self, point):
+        self.state = SEARCH
+        self.goal = self.search_center = point
+        self.search_until = None
 
-        if world.now <= self.avoid_until:
-            move = (math.cos(self.avoid_angle), math.sin(self.avoid_angle))
-        elif distance < tank.STOP_DISTANCE:
-            move = (0, 0)
+    def start_retreat(self, world):
+        tank = self.tank
+        if not tank.CAN_RETREAT or self.has_retreated or tank.hp / tank.max_hp >= RETREAT_HP_RATIO:
+            return False
+        if world.now < self.next_cover_check:
+            return False
+        self.next_cover_check = world.now + PATH_INTERVAL
+        player = (world.player.x, world.player.y)
+        for point in self.grid(world).points_within((tank.x, tank.y), RETREAT_RANGE):
+            # Thu nhỏ tường một chút để chỗ núp khuất hẳn, không phải khuất sát mép
+            if any(wall.rect.inflate(-20, -20).clipline(player, point) for wall in world.walls):
+                self.state = RETREAT
+                self.goal = point
+                self.retreat_until = world.now + RETREAT_DURATION
+                self.has_retreated = True
+                self.path = []
+                return True
+        return False # Không có chỗ khuất ở gần thì đánh tiếp
+
+    # --- Di chuyển ---
+    def grid(self, world):
+        return world.nav.grid(self.tank.size)
+
+    def choose_move(self, world):
+        """Hướng muốn đi trong khung hình này, (0, 0) nếu muốn đứng yên."""
+        if self.detour is not None:
+            if world.now < self.detour_until and not self.is_at(self.detour):
+                return self.direction_to(self.detour)
+            self.detour = None
+
+        if self.state == ATTACK and not self.tank.RAMS:
+            return self.strafe(world)
+        if self.state in (CHASE, ATTACK):
+            return self.navigate((world.player.x, world.player.y), world) or (0, 0)
+
+        if self.goal is None:
+            if self.state == RETREAT:
+                return (0, 0) # Đã núp, chờ hết giờ
+            self.goal = self.pick_goal(world)
+        tolerance = WAYPOINT_DISTANCE if self.state == RETREAT else ARRIVE_DISTANCE
+        move = self.navigate(self.goal, world, tolerance)
+        if move is None: # Đã tới nơi
+            self.goal = None
+            if self.state == SEARCH and self.search_until is None:
+                self.search_until = world.now + SEARCH_DURATION
+            return (0, 0)
+        return move
+
+    def pick_goal(self, world):
+        grid = self.grid(world)
+        if self.state == SEARCH:
+            nearby = grid.points_within(self.search_center, SEARCH_RADIUS)
+            if nearby:
+                return self.rng.choice(nearby)
+        return grid.random_point(self.rng)
+
+    def navigate(self, goal, world, tolerance=ARRIVE_DISTANCE):
+        """Hướng đi tới goal, vòng qua tường nếu cần. None khi đã tới chỗ gần nhất có thể."""
+        grid = self.grid(world)
+        position = (self.tank.x, self.tank.y)
+        if not grid.is_free(*goal):
+            goal = grid.center(grid.nearest_cell(goal))
+        if self.is_at(goal, tolerance):
+            return None
+        if grid.is_line_clear(position, goal):
+            self.path = []
+            self.path_goal = None
+            return self.direction_to(goal)
+
+        goal_moved = self.path_goal is None or math.dist(self.path_goal, goal) > GRID_SIZE
+        if (goal_moved or not self.path) and world.now >= self.next_path_time:
+            self.next_path_time = world.now + PATH_INTERVAL
+            self.path = grid.find_path(position, goal)
+            self.path_goal = goal
+            if self.path is None:
+                self.path = []
+                return None
+
+        while self.path and self.is_at(self.path[0], WAYPOINT_DISTANCE):
+            self.path.pop(0)
+        while len(self.path) > 1 and grid.is_line_clear(position, self.path[1]):
+            self.path.pop(0)
+        return self.direction_to(self.path[0]) if self.path else (0, 0)
+
+    def strafe(self, world):
+        """Đi ngang quanh người chơi, đồng thời giữ khoảng cách ưa thích của loại xe này."""
+        if world.now >= self.next_strafe_flip:
+            self.next_strafe_flip = world.now + self.rng.uniform(1200, 2500)
+            self.strafe_side = -self.strafe_side
+
+        distance = math.hypot(world.player.x - self.tank.x, world.player.y - self.tank.y)
+        nearest, farthest = self.tank.KEEP_DISTANCE
+        radial = 1 if distance > farthest else -1 if distance < nearest else 0
+        to_x, to_y = self.direction_to((world.player.x, world.player.y))
+        side = self.strafe_side
+        options = [(radial, side), (radial, -side), (radial, 0), (0, side), (0, -side)]
+        for forward, sideways in options:
+            x, y = to_x * forward - to_y * sideways, to_y * forward + to_x * sideways
+            length = math.hypot(x, y)
+            if length and self.can_step(x / length, y / length, world):
+                if sideways:
+                    self.strafe_side = sideways
+                return (x / length, y / length)
+        return (0, 0)
+
+    def can_step(self, x, y, world):
+        grid = self.grid(world)
+        start = (self.tank.x, self.tank.y)
+        end = (start[0] + x * LOOK_AHEAD, start[1] + y * LOOK_AHEAD)
+        return grid.is_free(*end) and grid.is_line_clear(start, end)
+
+    def watch_for_stuck(self, move, world):
+        """Muốn đi mà đứng yên quá lâu: tính lại đường và lách sang một ô bên cạnh."""
+        position = (self.tank.x, self.tank.y)
+        if move == (0, 0) or math.dist(position, self.anchor) > ARRIVE_DISTANCE:
+            self.anchor = position
+            self.anchor_time = world.now
+        elif world.now - self.anchor_time > STUCK_TIME:
+            self.anchor_time = world.now
+            self.path = []
+            self.path_goal = None
+            nearby = self.grid(world).points_within(position, 3 * GRID_SIZE)
+            if nearby:
+                self.detour = self.rng.choice(nearby)
+                self.detour_until = world.now + STUCK_TIME
+
+    def is_at(self, point, tolerance=ARRIVE_DISTANCE):
+        return math.dist((self.tank.x, self.tank.y), point) <= tolerance
+
+    def direction_to(self, point):
+        dx, dy = point[0] - self.tank.x, point[1] - self.tank.y
+        length = math.hypot(dx, dy)
+        return (dx / length, dy / length) if length else (1.0, 0.0)
+
+    # --- Ngắm và bắn ---
+    def roll_aim_error(self):
+        return math.radians(self.rng.uniform(-self.max_aim_error, self.max_aim_error))
+
+    def choose_aim(self, move, world):
+        """Trả về (góc nòng súng, có bắn không). Nòng xoay dần chứ không quay ngay lập tức."""
+        tank, player = self.tank, world.player
+        if tank.last_shot_time != self.aimed_shot:
+            self.aimed_shot = tank.last_shot_time
+            self.aim_error = self.roll_aim_error()
+
+        if self.sees_player:
+            target = math.atan2(player.y - tank.y, player.x - tank.x) + self.aim_error
+        elif move != (0, 0):
+            target = math.atan2(move[1], move[0])
         else:
-            move = (math.cos(aim), math.sin(aim))
-        return Command(*move, aim=aim, aim_distance=distance, fire=not hidden)
+            target = tank.angle_rad
+        aim = math.radians(turn_towards(math.degrees(tank.angle_rad), math.degrees(target), ENEMY_TURRET_TURN_SPEED))
 
-    def avoid(self, until):
-        self.avoid_until = until
-        self.avoid_angle = self.rng.uniform(0, 2 * math.pi)
+        aligned = math.cos(aim - target) > 0.9999
+        if (self.state != ATTACK or tank.RAMS or not aligned
+                or world.now - self.seen_since < self.reaction):
+            return aim, False
+        if not is_shot_clear(tank, player, aim, world.walls):
+            self.aim_error = self.roll_aim_error() # Độ lệch này làm đạn quẹt tường, ngắm lại
+            return aim, False
+        return aim, True
