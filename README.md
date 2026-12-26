@@ -34,7 +34,7 @@ Năm đợt địch:
 
 👹 Boss Trùm Thiết Giáp: xe to gấp đôi xe bạn, 900 máu, chậm nhưng không bao giờ rút lui và luôn tìm được chỗ bắn tới bạn. Hai đòn luân phiên là chùm 5 viên hình quạt và vòng 12 viên quanh thân; vùng đỏ trên đất hiện đúng đường đạn 0,8 giây trước khi bắn. Đứng cách boss từ 300px thì lách được qua khe giữa hai viên, gần hơn thì phải dùng khiên hoặc lướt. Dưới nửa máu boss bốc khói, ra đòn nhanh hơn 30% và gọi thêm 2 Kamikaze. Hạ được boss là thắng, nhưng chết cùng lúc với nó vẫn là thua.
 
-⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.3), số địch cùng lúc (5 / 6 / 9), tốc độ phản xạ, độ chính xác và nhịp bắn.
+⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.2), số địch cùng lúc (5 / 6 / 8), tốc độ phản xạ, độ chính xác và nhịp bắn.
 
 Vật phẩm hỗ trợ (Items):
 

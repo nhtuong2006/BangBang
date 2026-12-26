@@ -186,7 +186,7 @@ def test_dying_while_clearing_a_wave_is_game_over(game):
 
 # --- Hệ số sát thương ---
 
-@pytest.mark.parametrize("name, expected", [("Dễ", 6), ("Vừa", 10), ("Khó", 13)])
+@pytest.mark.parametrize("name, expected", [("Dễ", 6), ("Vừa", 10), ("Khó", 12)])
 def test_damage_depends_on_difficulty(game, name, expected):
     game.difficulty = name
     game.damage_player(10)
@@ -196,8 +196,8 @@ def test_damage_depends_on_difficulty(game, name, expected):
 
 def test_levels_get_harder():
     levels = list(DIFFICULTIES.values())
-    assert [level["damage"] for level in levels] == [0.6, 1.0, 1.3]
-    assert [level["max_enemies"] for level in levels] == [5, 6, 9]
+    assert [level["damage"] for level in levels] == [0.6, 1.0, 1.2]
+    assert [level["max_enemies"] for level in levels] == [5, 6, 8]
 
 
 # --- Hiển thị ---
