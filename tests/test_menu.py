@@ -3,7 +3,7 @@ import random
 import pygame
 import pytest
 
-from conftest import Keys
+from conftest import Keys, finish_countdown
 from player_input import PlayerInput
 from settings import *
 
@@ -63,7 +63,8 @@ def test_pause_buttons(game):
     game.game_state = "PAUSED"
     game.score = 30
     click(game, "Tiếp tục")
-    assert game.game_state == "PLAYING" and game.score == 30
+    finish_countdown(game)
+    assert game.score == 30
     game.game_state = "PAUSED"
     click(game, "Về menu")
     assert game.game_state == "START_MENU"
@@ -83,8 +84,8 @@ def test_end_buttons(game, state):
 def test_keys_shown_on_buttons_do_the_same_thing(game):
     """Phím cũ và nút phải luôn đi cùng nhau."""
     for state, key, expected in [("START_MENU", pygame.K_RETURN, "TANK_SELECT"), ("TANK_SELECT", pygame.K_RETURN, "PLAYING"),
-                                 ("TANK_SELECT", pygame.K_ESCAPE, "START_MENU"), ("PAUSED", pygame.K_ESCAPE, "PLAYING"),
-                                 ("PAUSED", pygame.K_c, "PLAYING"), ("PAUSED", pygame.K_q, "START_MENU"),
+                                 ("TANK_SELECT", pygame.K_ESCAPE, "START_MENU"), ("PAUSED", pygame.K_ESCAPE, "COUNTDOWN"),
+                                 ("PAUSED", pygame.K_c, "COUNTDOWN"), ("PAUSED", pygame.K_q, "START_MENU"),
                                  ("GAME_OVER", pygame.K_r, "PLAYING"), ("VICTORY", pygame.K_q, "START_MENU")]:
         game.game_state = state
         game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key))
@@ -131,6 +132,8 @@ def test_clicking_resume_does_not_fire(game):
         if game.game_state == "PLAYING":
             source.handle_event(event)
         game.update(source.get_command(game.player, game.get_camera()), 16)
+    game.update(source.get_command(game.player, game.get_camera()), RESUME_COUNTDOWN)
+    game.update(source.get_command(game.player, game.get_camera()), 16)
     assert game.game_state == "PLAYING" and game.player_bullets == []
 
 

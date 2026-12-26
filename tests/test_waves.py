@@ -6,7 +6,7 @@ import pytest
 
 import main
 from bullet import EnemyBullet
-from conftest import Keys
+from conftest import Keys, finish_countdown
 from enemy import EnemyTank
 from game_clock import game_clock
 from item import Item
@@ -154,6 +154,7 @@ def test_pausing_during_the_break_stops_the_countdown(match):
     run(match, 60000)
     assert match.waves.get_countdown(game_clock.get_ticks()) == before == 4
     match.handle_event(ESC)
+    finish_countdown(match)
     run(match, WAVE_BREAK - 1100)
     assert match.enemies == []
     run(match, 200)

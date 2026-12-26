@@ -14,7 +14,7 @@ from tank import Tank
 from tank_cards import build_cards, draw_tip, get_tip
 from tanks import TANK_TYPES
 from ui import (DISABLED_COLOR, GOLD, PANEL_COLOR, SCALE, TITLE_GOLD, TITLE_RED, TITLE_WHITE,
-                blit_center, get_text, get_title, rounded_box, smooth_image)
+                blit_center, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
 
 GREEN_BUTTON = (52, 142, 66)
 RED_BUTTON = (142, 58, 50)
@@ -185,6 +185,9 @@ class Menu:
             blit_center(screen, get_title("CHỌN TANK", 50, TITLE_GOLD), (CENTER, 58))
             blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 108))
             blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 716))
+        elif state == "COUNTDOWN": # Phía dưới xe, nhường chỗ cho chữ báo đợt ở phía trên
+            blit_center(screen, get_title(str(self.game.get_countdown()), 120, TITLE_GOLD), (CENTER, 530))
+            blit_center(screen, get_outlined_text("ESC: tạm dừng", 16, WHITE), (CENTER, 612))
         elif state in ("PAUSED", "GAME_OVER", "VICTORY"):
             screen.blit(shared_sprite("dim", build_dim), (0, 0))
             if state == "PAUSED":

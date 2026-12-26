@@ -1,7 +1,7 @@
 import pygame
 import pytest
 
-from conftest import Keys
+from conftest import Keys, finish_countdown
 from effects import Explosion
 from item import Item
 from settings import *
@@ -15,7 +15,7 @@ def pause_for(game, ms):
     for _ in range(10):
         game.update(Keys(), ms / 10)
     game.handle_event(ESC)
-    assert game.game_state == "PLAYING"
+    finish_countdown(game)
 
 
 def test_shield_survives_pause_then_expires(game):

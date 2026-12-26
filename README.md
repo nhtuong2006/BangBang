@@ -76,7 +76,7 @@ Kỹ năng 1 (Lướt / Húc / Lướt x2 / Bật lùi) |	Space
 Kỹ năng 2 (Khiên / Giáp / Ẩn thân / Bẫy) |	E
 Kỹ năng 3 (Chùm / Đạn nổ / Bắn dồn / Xuyên) |	Q
 Kỹ năng 4 (Đuổi / Sửa / Mìn / Tích lực) |	Chuột phải (Right Click)
-Tạm dừng game |	ESC (tự tạm dừng khi bạn chuyển sang cửa sổ khác hoặc thu nhỏ game)
+Tạm dừng game |	ESC (tự tạm dừng khi bạn chuyển sang cửa sổ khác hoặc thu nhỏ game). Chơi tiếp thì game đếm 3-2-1 trước khi chạy
 Bắt đầu/Chơi lại |	ENTER / R
 Về menu (khi tạm dừng hoặc hết trận) |	Q
 Bật/tắt toàn màn hình |	F11

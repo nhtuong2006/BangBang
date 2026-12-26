@@ -185,7 +185,7 @@ class Audio:
     def choose_track(self, game):
         if game.game_state in MENU_STATES:
             return "music_menu"
-        if game.game_state in ("PLAYING", "PAUSED"):
+        if game.game_state in ("PLAYING", "PAUSED", "COUNTDOWN"):
             return "music_boss" if game.get_boss() or game.wreck else "music_battle"
         return None # Hết trận: nhường chỗ cho tiếng thắng hoặc thua
 
@@ -207,7 +207,7 @@ class Audio:
                     deck[0] = None
                     if self.sounds:
                         pygame.mixer.Channel(channel).stop()
-        goal = PAUSED_MUSIC_VOLUME if game.game_state == "PAUSED" else 1.0
+        goal = PAUSED_MUSIC_VOLUME if game.game_state in ("PAUSED", "COUNTDOWN") else 1.0
         self.duck += max(-dt / 300, min(dt / 300, goal - self.duck))
         self._apply_music()
 
@@ -234,7 +234,7 @@ class Audio:
         if after == "PAUSED":
             for channel in self._match_channels():
                 channel.pause()
-        elif before == "PAUSED" and after == "PLAYING":
+        elif before in ("PAUSED", "COUNTDOWN") and after == "PLAYING":
             for channel in self._match_channels():
                 channel.unpause()
         elif after == "START_MENU":
@@ -272,10 +272,7 @@ class Audio:
 
         count = game.waves.get_countdown(now)
         if count != self.last_count:
-            if count == 0:
-                self.play("count_go")
-            elif count <= 3:
-                self.play("count_tick")
+            self.count(count)
         self.last_count = count
 
     # ------------------------------------------------------------------
@@ -326,6 +323,13 @@ class Audio:
 
     def wave_cleared(self):
         self.play("wave_clear")
+
+    def count(self, number):
+        """Đếm ngược: ba tiếng tích rồi một tiếng dài khi hết."""
+        if number == 0:
+            self.play("count_go")
+        elif number <= 3:
+            self.play("count_tick")
 
     def click(self):
         self.play("ui_click")

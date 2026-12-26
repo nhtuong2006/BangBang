@@ -101,6 +101,8 @@ class Game:
             load_image(f'explosion{i}.png', (BIG_EXPLOSION_SIZE, BIG_EXPLOSION_SIZE)) for i in range(1, 9)]
 
         self.running = True
+        self.countdown = 0  # Còn bao nhiêu ms thì trận đấu chạy tiếp (chỉ ở COUNTDOWN)
+        self.last_count = None
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
         self.walls = create_walls()
         self.build_nav()
@@ -154,7 +156,10 @@ class Game:
         self.audio.click()
 
     def resume(self):
-        self.game_state = "PLAYING"
+        """Đếm ngược 3-2-1 rồi mới chơi tiếp, để kịp đặt tay lên phím."""
+        self.game_state = "COUNTDOWN"
+        self.countdown = RESUME_COUNTDOWN
+        self.last_count = None
         self.audio.click()
 
     def go_to_menu(self):
@@ -189,7 +194,7 @@ class Game:
             pygame.display.toggle_fullscreen()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
             self.toggle_mute()
-        elif event.type in FOCUS_LOST and self.game_state == "PLAYING":
+        elif event.type in FOCUS_LOST and self.game_state in ("PLAYING", "COUNTDOWN"):
             # Chuyển toàn màn hình (F11) cũng báo mất focus trong chốc lát: hỏi lại xem có mất thật không
             if event.type == pygame.WINDOWMINIMIZED or not pygame.key.get_focused():
                 self.pause()
@@ -222,7 +227,7 @@ class Game:
                         self.set_tank(name)
 
         # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
-        elif self.game_state == "PLAYING":
+        elif self.game_state in ("PLAYING", "COUNTDOWN"):
             # Các phím điều khiển xe do PlayerInput xử lý
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
                 self.pause()
@@ -314,7 +319,21 @@ class Game:
             self.update_playing(command)
             if self.game_state in ["GAME_OVER", "VICTORY"]:
                 self.record_result()
+        elif self.game_state == "COUNTDOWN":
+            self.update_countdown(dt)
         self.audio.update(self, dt)
+
+    def update_countdown(self, dt):
+        self.countdown -= dt
+        if self.countdown <= 0:
+            self.game_state = "PLAYING"
+        if self.get_countdown() != self.last_count:
+            self.last_count = self.get_countdown()
+            self.audio.count(self.last_count)
+
+    def get_countdown(self):
+        """Con số đang hiện: 3, 2, 1, hoặc 0 khi đã hết."""
+        return max(0, math.ceil(self.countdown / 1000))
 
     def add_explosion(self, x, y, big=False):
         self.fx.explosion(x, y)
@@ -647,11 +666,11 @@ class Game:
     def draw(self):
         if self.game_state not in MENU_STATES:
             self.renderer.draw(self)
-            if self.game_state in ["PLAYING", "PAUSED"]:
+            if self.game_state in ["PLAYING", "PAUSED", "COUNTDOWN"]:
                 self.hud.draw(self.screen, self)
         self.menu.draw(self.screen) # Menu chính, hoặc bảng tạm dừng / thắng thua đè lên trận đấu
 
-        playing = self.game_state == "PLAYING"
+        playing = self.game_state in ("PLAYING", "COUNTDOWN") # Đếm ngược thì ngắm sẵn được
         pygame.mouse.set_visible(not playing)
         if playing:
             self.hud.draw_crosshair(self.screen, pygame.mouse.get_pos())

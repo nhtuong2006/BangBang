@@ -11,7 +11,7 @@ import pygame
 import pytest
 
 from player_input import held_command
-from settings import WIDTH, HEIGHT
+from settings import RESUME_COUNTDOWN, WIDTH, HEIGHT
 
 
 class _Held(set):
@@ -41,3 +41,10 @@ def game(screen):
     g.bushes = []
     g.game_state = "PLAYING"
     return g
+
+
+def finish_countdown(game):
+    """Chơi tiếp từ tạm dừng thì phải chờ đếm xong 3-2-1."""
+    assert game.game_state == "COUNTDOWN"
+    game.update(Keys(), RESUME_COUNTDOWN)
+    assert game.game_state == "PLAYING"
