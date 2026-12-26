@@ -53,7 +53,8 @@ def test_bot_follows_chosen_difficulty(arena, name):
     def watch():
         if bot.last_shot_time not in shots and bot.last_shot_time > 0:
             shots.append(bot.last_shot_time)
-            direct = math.atan2(arena.player.y - bot.y, arena.player.x - bot.x)
+            x, y = bot.get_turret_pivot()
+            direct = math.atan2(arena.player.y - y, arena.player.x - x)
             angles.append(abs((bot.angle_rad - direct + math.pi) % (2 * math.pi) - math.pi))
 
     run(arena, 30000, watch)

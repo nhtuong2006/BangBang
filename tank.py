@@ -2,7 +2,8 @@ import pygame
 import math
 from settings import *
 from game_clock import game_clock
-from assets import load_image
+from assets import Sprite, load_image
+from effects import rotate_body
 from base_tank import BaseTank
 from bullet import Bullet, HomingBullet
 from command import DASH, HOMING, SHIELD, SPREAD
@@ -14,7 +15,8 @@ class Tank(BaseTank):
     MAX_HP = PLAYER_MAX_HP
     BODY_IMAGE = 'player_body.png'
     TURRET_IMAGE = 'player_turret.png'
-    TURRET_SCALE = (PLAYER_TURRET_LENGTH, 0.35)
+    TURRET_ZOOM = PLAYER_TURRET_ZOOM
+    TURRET_MOUNT = WIDE_BODY_MOUNT
 
     is_dashing = False
 
@@ -112,7 +114,7 @@ class Tank(BaseTank):
         alpha = 100 if self.is_concealed() else 255
 
         if not self.has_body_image:
-            self.base_image = self.make_fallback_body() # Đổi màu khi lướt
+            self.body_sprite = Sprite(self.make_fallback_body(), rotate=rotate_body) # Đổi màu khi lướt
         self.draw_body(surface, draw_x, draw_y, alpha)
         if self.is_shielded:
             pygame.draw.circle(surface, (255, 255, 255), (int(draw_x), int(draw_y)), self.size + 5, 3)

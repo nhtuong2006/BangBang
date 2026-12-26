@@ -31,7 +31,8 @@ class PlayerInput:
 
     def get_command(self, player, camera):
         mouse_x, mouse_y = pygame.mouse.get_pos()
-        aim = math.atan2(mouse_y + camera[1] - player.y, mouse_x + camera[0] - player.x)
+        pivot_x, pivot_y = player.get_turret_pivot()
+        aim = math.atan2(mouse_y + camera[1] - pivot_y, mouse_x + camera[0] - pivot_x)
         firing = pygame.mouse.get_pressed()[0] or self._pressed_fire
         command = held_command(pygame.key.get_pressed(), firing, aim, self._pressed_skills)
         self._pressed_fire = False

@@ -30,15 +30,16 @@ def test_not_holding_mouse_does_not_fire(game):
 def test_player_bullet_starts_at_muzzle(screen, angle_deg):
     tank = Tank(1000, 1000)
     tank.angle_rad = math.radians(angle_deg)
-    muzzle = PLAYER_SIZE * PLAYER_TURRET_LENGTH / 2
+    muzzle = 159 / 256 * 1.12 * PLAYER_SIZE # Trục tới đầu nòng đo trên ảnh gốc
+    pivot_y = 1000 + 46 / 256 * PLAYER_SIZE # Thân hướng lên nên lỗ đặt tháp pháo nằm phía dưới tâm
     for bullet in [tank.shoot(), tank.shoot_homing(), *tank.shoot_spread()]:
         assert bullet.x == pytest.approx(1000 + math.cos(tank.angle_rad) * muzzle)
-        assert bullet.y == pytest.approx(1000 + math.sin(tank.angle_rad) * muzzle)
+        assert bullet.y == pytest.approx(pivot_y + math.sin(tank.angle_rad) * muzzle)
 
 
 @pytest.mark.parametrize("enemy_type, muzzle", [
-    (EnemyTank, ENEMY_SIZE * ENEMY_TURRET_LENGTH / 2),
-    (SniperEnemy, SNIPER_SIZE * SNIPER_TURRET_LENGTH / 2),
+    (EnemyTank, 159 / 256 * 1.12 * ENEMY_SIZE),
+    (SniperEnemy, 159 / 256 * 1.3 * SNIPER_SIZE),
 ])
 def test_enemy_bullet_starts_at_muzzle(screen, enemy_type, muzzle):
     enemy = enemy_type(1000, 1000)

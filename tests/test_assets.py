@@ -47,7 +47,7 @@ def test_second_object_does_not_read_disk(screen, monkeypatch, create):
 
 def test_sniper_turret_uses_sniper_proportions(screen):
     sniper = enemy.SniperEnemy(0, 0)
-    assert sniper.original_turret.get_size() == (120, 20)
+    assert sniper.turret_sprite.image.get_size() == (104, 104) # 80 * 1.3, giữ tỉ lệ vuông của ảnh gốc
 
 
 def test_everything_still_draws_without_images(game, monkeypatch):

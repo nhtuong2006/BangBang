@@ -39,14 +39,21 @@ def can_see(tank, player, walls):
     return not any(wall.rect.clipline(tank.x, tank.y, player.x, player.y) for wall in walls)
 
 
+def aim_at(tank, player):
+    """Góc và khoảng cách từ trục tháp pháo tới người chơi."""
+    x, y = tank.get_turret_pivot()
+    return math.atan2(player.y - y, player.x - x), math.hypot(player.x - x, player.y - y)
+
+
 def is_shot_clear(tank, player, angle_rad, walls):
     """Đạn bắn theo góc này tới được chỗ người chơi mà không quẹt tường (tính cả bề rộng viên đạn)."""
-    distance = math.hypot(player.x - tank.x, player.y - tank.y) - player.size // 2 - BULLET_RADIUS
+    x, y = tank.get_turret_pivot()
+    distance = math.hypot(player.x - x, player.y - y) - player.size // 2 - BULLET_RADIUS
     if distance <= 0:
         return True
-    end = (tank.x + math.cos(angle_rad) * distance, tank.y + math.sin(angle_rad) * distance)
+    end = (x + math.cos(angle_rad) * distance, y + math.sin(angle_rad) * distance)
     width = 2 * BULLET_RADIUS + 2
-    return not any(wall.rect.inflate(width, width).clipline((tank.x, tank.y), end) for wall in walls)
+    return not any(wall.rect.inflate(width, width).clipline((x, y), end) for wall in walls)
 
 
 class BotBrain:
@@ -92,7 +99,7 @@ class BotBrain:
         move = self.choose_move(world)
         self.watch_for_stuck(move, world)
         aim, fire = self.choose_aim(move, world)
-        distance = math.hypot(world.player.x - self.tank.x, world.player.y - self.tank.y)
+        _, distance = aim_at(self.tank, world.player)
         return Command(*move, aim=aim, aim_distance=distance if fire else None, fire=fire,
                        skills=frozenset({BOOST}) if self.tank.RAMS and self.state == ATTACK else frozenset())
 
@@ -135,7 +142,7 @@ class BotBrain:
         dx, dy = player.x - tank.x, player.y - tank.y
         if math.hypot(dx, dy) > tank.ATTACK_RANGE:
             return False
-        return tank.RAMS or is_shot_clear(tank, player, math.atan2(dy, dx), world.walls)
+        return tank.RAMS or is_shot_clear(tank, player, aim_at(tank, player)[0], world.walls)
 
     def start_search(self, point):
         self.state = SEARCH
@@ -294,7 +301,7 @@ class BotBrain:
             self.aim_error = self.roll_aim_error()
 
         if self.sees_player:
-            target = math.atan2(player.y - tank.y, player.x - tank.x) + self.aim_error
+            target = aim_at(tank, player)[0] + self.aim_error
         elif move != (0, 0):
             target = math.atan2(move[1], move[0])
         else:

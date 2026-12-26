@@ -9,7 +9,6 @@ from command import BOOST
 class EnemyTank(BaseTank):
     BODY_IMAGE = 'enemy_body.png'
     TURRET_IMAGE = 'enemy_turret.png'
-    TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3)
     BULLET_CLASS = Bullet
     # Tính cách của AI (xem ai.py)
     SIGHT_RANGE = ENEMY_SIGHT_RANGE
@@ -55,7 +54,8 @@ class EnemyTank(BaseTank):
 class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE
     BODY_IMAGE = 'sniper_body.png'
-    TURRET_SCALE = (SNIPER_TURRET_LENGTH, 0.25)
+    TURRET_ZOOM = SNIPER_TURRET_ZOOM
+    TURRET_MOUNT = WIDE_BODY_MOUNT
     BULLET_CLASS = SniperBullet
     SIGHT_RANGE = SNIPER_SIGHT_RANGE
     ATTACK_RANGE = SNIPER_ATTACK_RANGE
@@ -82,9 +82,9 @@ class SniperEnemy(EnemyTank):
         return [self.shoot(command, walls)]
 
     def get_laser_end(self, walls):
-        start = (self.x, self.y)
-        end = (self.x + math.cos(self.angle_rad) * SNIPER_LASER_LENGTH,
-               self.y + math.sin(self.angle_rad) * SNIPER_LASER_LENGTH)
+        start = self.get_turret_pivot()
+        end = (start[0] + math.cos(self.angle_rad) * SNIPER_LASER_LENGTH,
+               start[1] + math.sin(self.angle_rad) * SNIPER_LASER_LENGTH)
         hits = [line[0] for line in (wall.rect.clipline(start, end) for wall in walls) if line]
         return min(hits, key=lambda point: math.dist(start, point), default=end)
 
@@ -108,8 +108,8 @@ class KamikazeEnemy(EnemyTank):
         self.speed = KAMIKAZE_BOOST_SPEED if BOOST in command.skills else self.SPEED
         super().move(command, walls, tracks_list)
 
-    def load_turret(self):
-        return pygame.Surface((0, 0), pygame.SRCALPHA) # Xe cảm tử không có nòng súng
+    def draw_turret(self, surface, draw_x, draw_y, alpha=255):
+        pass # Xe cảm tử không có nòng súng
 
     def fire(self, command, walls):
         return []

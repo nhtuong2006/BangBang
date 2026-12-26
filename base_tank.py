@@ -5,7 +5,7 @@ from settings import *
 from game_clock import game_clock
 from bullet import muzzle_position
 from command import Command
-from assets import load_image
+from assets import Sprite, load_image, shared_sprite
 from effects import TrackMark, rotate_body, turn_towards
 
 
@@ -16,7 +16,8 @@ class BaseTank:
     MAX_HP = ENEMY_MAX_HP
     BODY_IMAGE = None
     TURRET_IMAGE = None
-    TURRET_SCALE = (1.2, 0.3)       # (dài, rộng) theo SIZE
+    TURRET_ZOOM = ENEMY_TURRET_ZOOM # Cạnh ảnh tháp pháo so với SIZE
+    TURRET_MOUNT = ENEMY_BODY_MOUNT # Lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với SIZE
     FALLBACK_COLOR = BLUE           # Màu thân xe khi thiếu ảnh
 
     def __init__(self, x, y):
@@ -35,8 +36,8 @@ class BaseTank:
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20        # Cứ đi được 20 pixel thì in 1 vệt bánh xe
         self.track_image = load_image('track.png', (self.size, self.size))
-        self.base_image = load_image(self.BODY_IMAGE, (self.size, self.size)) or self.make_fallback_body()
-        self.original_turret = self.load_turret()
+        self.body_sprite = self.load_body()
+        self.turret_sprite = self.load_turret()
 
     # --- Trạng thái ---
     def get_rect(self):
@@ -96,11 +97,17 @@ class BaseTank:
             tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
             self.last_track_pos = (self.x, self.y)
 
+    def get_turret_pivot(self):
+        """Trục xoay của tháp pháo, nằm đúng lỗ tròn trên thân xe. Góc ngắm và đạn tính từ đây."""
+        heading = math.radians(self.body_angle)
+        back = self.size * self.TURRET_MOUNT
+        return (self.x - math.cos(heading) * back, self.y - math.sin(heading) * back)
+
     def get_muzzle(self, walls, max_length=None):
-        length = self.size * self.TURRET_SCALE[0] / 2
+        length = TURRET_BARREL * self.size * self.TURRET_ZOOM / SPRITE_SIZE
         if max_length is not None:
             length = min(length, max_length)
-        return muzzle_position(self.x, self.y, self.angle_rad, length, walls)
+        return muzzle_position(*self.get_turret_pivot(), self.angle_rad, length, walls)
 
     # --- Hình ảnh ---
     def make_fallback_body(self):
@@ -108,23 +115,32 @@ class BaseTank:
         image.fill(self.FALLBACK_COLOR)
         return image
 
+    def load_body(self):
+        def create():
+            image = load_image(self.BODY_IMAGE, (self.size, self.size)) or self.make_fallback_body()
+            return Sprite(image, rotate=rotate_body)
+        return shared_sprite((self.BODY_IMAGE, self.size), create)
+
     def load_turret(self):
-        length = int(self.size * self.TURRET_SCALE[0])
-        turret = load_image(self.TURRET_IMAGE, (length, int(self.size * self.TURRET_SCALE[1])))
-        if turret is None:
-            turret = pygame.Surface((length, 10), pygame.SRCALPHA)
-            turret.fill(RED)
-        return turret
+        side = round(self.size * self.TURRET_ZOOM)
+        pivot = (TURRET_PIVOT[0] * side / SPRITE_SIZE, TURRET_PIVOT[1] * side / SPRITE_SIZE)
+
+        def create():
+            image = load_image(self.TURRET_IMAGE, (side, side))
+            if image is None:
+                image = pygame.Surface((side, side), pygame.SRCALPHA)
+                pygame.draw.circle(image, RED, pivot, side // 6)
+                pygame.draw.rect(image, RED, (pivot[0], pivot[1] - 5, side - pivot[0], 10))
+            return Sprite(image, pivot)
+        return shared_sprite((self.TURRET_IMAGE, side), create)
 
     def draw_body(self, surface, draw_x, draw_y, alpha=255):
-        body = rotate_body(self.base_image, self.body_angle)
-        body.set_alpha(alpha)
-        surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
+        self.body_sprite.draw(surface, draw_x, draw_y, self.body_angle, alpha)
 
     def draw_turret(self, surface, draw_x, draw_y, alpha=255):
-        turret = pygame.transform.rotate(self.original_turret, -math.degrees(self.angle_rad))
-        turret.set_alpha(alpha)
-        surface.blit(turret, turret.get_rect(center=(draw_x, draw_y)))
+        pivot_x, pivot_y = self.get_turret_pivot()
+        self.turret_sprite.draw(surface, draw_x + pivot_x - self.x, draw_y + pivot_y - self.y,
+                                math.degrees(self.angle_rad), alpha)
 
     def draw_bar(self, surface, draw_x, draw_y, offset, ratio, color, back_color):
         """Vẽ một thanh (máu, năng lượng) ở phía trên xe."""

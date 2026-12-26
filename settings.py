@@ -27,7 +27,7 @@ GRAY = (128, 128, 128)
 # --- Người chơi ---
 PLAYER_SPEED = 2
 PLAYER_SIZE = 80
-PLAYER_TURRET_LENGTH = 1.25     # Chiều dài ảnh nòng súng so với thân xe
+PLAYER_TURRET_ZOOM = 1.12       # Cạnh ảnh tháp pháo so với size xe
 PLAYER_MAX_HP = 100
 PLAYER_MAX_MP = 100
 PLAYER_MP_REGEN = 0.1           # MP hồi mỗi khung hình
@@ -55,6 +55,14 @@ HOMING_COST = 15
 # --- Thân xe (người chơi và địch) ---
 BODY_TURN_SPEED = 8             # Số độ thân xe xoay được tối đa mỗi khung hình
 
+# --- Tháp pháo, đo trên ảnh gốc 256x256 ---
+SPRITE_SIZE = 256
+TURRET_PIVOT = (97, 128)        # Trục xoay
+TURRET_BARREL = SPRITE_SIZE - TURRET_PIVOT[0] # Từ trục tới đầu nòng (mép phải ảnh)
+# Lỗ tròn đặt tháp pháo nằm lùi sau tâm thân xe bao nhiêu so với size
+WIDE_BODY_MOUNT = 46 / SPRITE_SIZE   # Thân xe người chơi và bắn tỉa
+ENEMY_BODY_MOUNT = 38 / SPRITE_SIZE
+
 # --- Đạn ---
 BULLET_LENGTH = 36              # Chiều dài hình vẽ, không ảnh hưởng va chạm
 HOMING_BULLET_LENGTH = 40
@@ -76,7 +84,7 @@ ENEMY_PUSH_SPEED = 0.7          # Lực đẩy tối đa mỗi khung hình khi h
 
 ENEMY_SPEED = 1.0
 ENEMY_SIZE = 100
-ENEMY_TURRET_LENGTH = 1.2
+ENEMY_TURRET_ZOOM = 1.12
 ENEMY_TURRET_TURN_SPEED = 10    # Số độ nòng súng của bot xoay được mỗi khung hình
 ENEMY_MAX_HP = 40               # Trúng 2 viên còn 25% (đủ để RETREAT), viên thứ 3 thì chết
 ENEMY_BULLET_DAMAGE = 10
@@ -85,7 +93,7 @@ ENEMY_ATTACK_RANGE = 350
 ENEMY_KEEP_DISTANCE = (180, 300) # Khoảng cách (gần nhất, xa nhất) muốn giữ khi đánh
 
 SNIPER_SIZE = 80
-SNIPER_TURRET_LENGTH = 1.5
+SNIPER_TURRET_ZOOM = 1.3
 SNIPER_MAX_HP = 40
 SNIPER_BULLET_DAMAGE = 20
 SNIPER_BULLET_SPEED = 12
