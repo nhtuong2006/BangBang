@@ -3,7 +3,8 @@
     python tools/screenshot.py [tên file, mặc định anh_chup.png]
 
 Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _tam_dung, _thua, _thang là các
-màn hình ngoài trận.
+màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
+kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên.
 """
 import math
 import os
@@ -97,6 +98,70 @@ def build_second_scene():
     return game
 
 
+def clear_field(game):
+    game.enemies, game.items, game.explosions = [], [], []
+    game.player_bullets, game.enemy_bullets, game.tracks = [], [], []
+    game.player.is_shielded = False
+    game.player.hp, game.player.mp = game.player.max_hp, game.player.max_mp
+    game.fx.clear()
+    game.hud.clear()
+
+
+def build_corner(corner):
+    game = build_scene()
+    clear_field(game)
+    half = PLAYER_SIZE // 2
+    game.player.x = half if corner in (1, 3) else MAP_WIDTH - half
+    game.player.y = half if corner in (1, 2) else MAP_HEIGHT - half
+    return game
+
+
+def build_bottom():
+    """Xe ở sát đáy map và lùi lên một chút, địch đứng quanh thanh kỹ năng."""
+    game = build_scene()
+    clear_field(game)
+    game.player.x, game.player.y = 1200, 1340
+    game.enemies = [place(EnemyTank(1110, 1690), 0, -60), place(SniperEnemy(1290, 1670), 200, -110),
+                    place(KamikazeEnemy(880, 1640), -40, 0), place(EnemyTank(1650, 1480), 180, 200)]
+    return game
+
+
+def build_low_health():
+    game = build_scene()
+    clear_field(game)
+    game.player.hp = 28
+    game.update(Command(), 16)
+    game.damage_player(20, math.radians(-30))
+    game.update(Command(), 16)
+    game.enemies = [place(EnemyTank(game.player.x + 290, game.player.y - 160), 150, 150)]
+    game.enemy_bullets = [EnemyBullet(game.player.x + 170, game.player.y - 95, math.radians(150))]
+    advance(game, 120)
+    return game
+
+
+def build_crowded():
+    """Nhiều đạn của cả hai bên, có số sát thương, chữ nhặt đồ và một địch đang hiện dần."""
+    game = build_scene()
+    clear_field(game)
+    player, rng = game.player, random.Random(3)
+    game.enemies = [place(EnemyTank(player.x + 330, player.y - 60), 180, 170), place(EnemyTank(player.x - 340, player.y + 60), 0, -10),
+                    place(SniperEnemy(player.x + 300, player.y + 210), 220, 215), place(KamikazeEnemy(player.x - 200, player.y + 220), -50, 0),
+                    place(EnemyTank(player.x + 60, player.y + 230), -90, -100), place(EnemyTank(2100, 1500), 0, 0), place(EnemyTank(300, 1700), 0, 0)]
+    for i in range(14):
+        angle, distance = rng.uniform(0, 2 * math.pi), rng.uniform(90, 280)
+        x, y = player.x + math.cos(angle) * distance, player.y + math.sin(angle) * distance
+        game.player_bullets.append((HomingBullet if i % 4 == 0 else Bullet)(x, y, angle))
+        angle += 0.25
+        x, y = player.x + math.cos(angle) * distance, player.y + math.sin(angle) * distance
+        game.enemy_bullets.append((SniperBullet if i % 4 == 0 else EnemyBullet)(x, y, angle + math.pi))
+    game.fx.popup(player.x + 330, player.y - 110, "15", WHITE)
+    game.fx.popup(player.x - 340, player.y + 60, "+10", (255, 216, 92), 26)
+    game.fx.pickup(player.x, player.y - 20, "+50 máu", (62, 186, 84))
+    game.fx.spawned(game.enemies[4])
+    advance(game, 220)
+    return game
+
+
 def save(game, path):
     for _ in range(30): # Đủ để bụi cỏ mờ hẳn
         game.draw()
@@ -105,10 +170,15 @@ def save(game, path):
 
 
 def main():
+    pygame.mouse.get_pos = lambda: (690, 250) # Không có chuột thật nên đặt sẵn tâm ngắm ở đây
     path = sys.argv[1] if len(sys.argv) > 1 else "anh_chup.png"
     save(build_scene(), path)
     name, extension = os.path.splitext(path)
     save(build_second_scene(), name + "_2" + extension)
+    for corner in (1, 2, 3, 4):
+        save(build_corner(corner), f"{name}_goc_{corner}{extension}")
+    for build, suffix in [(build_bottom, "_day_map"), (build_low_health, "_sap_het_mau"), (build_crowded, "_dong_dan")]:
+        save(build(), name + suffix + extension)
     game = build_scene()
     game.end_time = END_SCREEN_DELAY
     game.score, game.enemies_killed = 230, 24

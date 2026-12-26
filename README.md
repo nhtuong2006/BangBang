@@ -32,6 +32,14 @@ Vật phẩm hỗ trợ (Items):
 
 💚 Hồi máu (chữ thập), 🟦 Hồi năng lượng (tia sét) và ⭐ Ngôi sao bất tử. Vật phẩm nhấp nháy trong 3 giây cuối trước khi biến mất.
 
+Dễ nhìn khi chiến đấu:
+
+🎯 Đạn của bạn tròn, màu vàng hoặc xanh; đạn địch là mũi nhọn đỏ/hồng có viền tối.
+
+🩸 Trúng đạn thì viền màn hình chớp đỏ, đậm hơn ở phía đạn bay tới. Dưới 30% máu viền đỏ nhịp nhẹ và thanh máu nhấp nháy.
+
+🗺️ Bản đồ nhỏ ở góc dưới bên phải và mũi tên đỏ chỉ 3 địch gần nhất ngoài màn hình. Địch đang nấp trong bụi không hiện ở cả hai chỗ.
+
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
 🎮 Hướng dẫn điều khiển
@@ -46,6 +54,7 @@ Kỹ năng Bắn chùm |	Q
 Tạm dừng game |	ESC
 Bắt đầu/Chơi lại |	ENTER / R
 Về menu (khi tạm dừng hoặc hết trận) |	Q
+Bật/tắt toàn màn hình |	F11
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 
@@ -70,14 +79,15 @@ python main.py
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game.
 menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
-ui.py: Khung bo góc, thanh máu, icon vẽ bằng code và HUD trong trận.
+hud.py: HUD trong trận (điểm, máu và năng lượng, kỹ năng, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm). Khung nào che xe thì tự mờ đi.
+ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, icon vẽ bằng code.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).
 player_input.py: Đổi bàn phím và chuột thành lệnh.
 ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
 pathfinding.py: Tìm đường A* trên lưới 40px.
 base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
-fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
+fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung, viền đỏ, số sát thương). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
 tank.py: Xe của người chơi và các kỹ năng.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
@@ -97,7 +107,7 @@ Chạy giả lập nhiều trận không màn hình để kiểm tra AI (số ph
 Bash
 python tools/simulate.py
 
-Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png...):
+Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn...):
 Bash
 python tools/screenshot.py
 
