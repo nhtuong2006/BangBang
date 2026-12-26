@@ -8,13 +8,13 @@ class EnemyTank:
     def __init__(self, x, y):
         self.x = x
         self.y = y
-        self.speed = 1.0     
-        self.size = 100
-        self.max_hp = 30 
-        self.hp = 30
+        self.speed = ENEMY_SPEED
+        self.size = ENEMY_SIZE
+        self.max_hp = ENEMY_MAX_HP
+        self.hp = self.max_hp
         
         self.last_shot_time = pygame.time.get_ticks()
-        self.shoot_delay = 2000 
+        self.shoot_delay = ENEMY_SHOOT_COOLDOWN
         
         self.is_avoiding = False
         self.avoid_timer = 0
@@ -100,7 +100,7 @@ class EnemyTank:
         current_time = pygame.time.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
-            self.reveal_timer = current_time + 1000 
+            self.reveal_timer = current_time + REVEAL_DURATION
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
             return Bullet(self.x, self.y, angle_rad)
         return None
@@ -137,7 +137,7 @@ class EnemyTank:
 class SniperEnemy(EnemyTank):
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.size = 80
+        self.size = SNIPER_SIZE
         try:
             raw_body = pygame.image.load('sniper_body.png').convert_alpha()
             self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))
@@ -164,7 +164,7 @@ class SniperEnemy(EnemyTank):
             dy = math.sin(self.avoid_angle) * self.speed
         else:
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            if dist < 500 and not player_is_hidden:
+            if dist < SNIPER_STOP_DISTANCE and not player_is_hidden:
                 dx = 0
                 dy = 0
             else:
@@ -210,7 +210,7 @@ class SniperEnemy(EnemyTank):
         current_time = pygame.time.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
-            self.reveal_timer = current_time + 1000 
+            self.reveal_timer = current_time + REVEAL_DURATION
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
             return SniperBullet(self.x, self.y, angle_rad)
         return None
@@ -218,7 +218,7 @@ class SniperEnemy(EnemyTank):
 class KamikazeEnemy(EnemyTank):
     def __init__(self, x, y):
         super().__init__(x, y)
-        self.size = 100 
+        self.size = KAMIKAZE_SIZE
         try:
             raw_body = pygame.image.load('kamikaze_body.png').convert_alpha()
             self.base_image = pygame.transform.scale(raw_body, (self.size, self.size))

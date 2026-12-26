@@ -10,7 +10,7 @@ class Item:
         
         # Ghi nhận thời gian lúc item vừa rơi ra
         self.spawn_time = pygame.time.get_ticks()
-        self.lifespan = 10000 # Item tồn tại 10 giây (10000ms) trước khi biến mất
+        self.lifespan = ITEM_LIFESPAN # Item tồn tại 10 giây (10000ms) trước khi biến mất
 
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x

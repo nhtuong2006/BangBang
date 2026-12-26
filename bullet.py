@@ -6,8 +6,8 @@ class Bullet:
     def __init__(self, x, y, angle_rad):
         self.x = x
         self.y = y
-        self.speed = 7      
-        self.radius = 20
+        self.speed = BULLET_SPEED
+        self.radius = BULLET_RADIUS
         
         self.dx = math.cos(angle_rad) * self.speed
         self.dy = math.sin(angle_rad) * self.speed
@@ -45,9 +45,9 @@ class Bullet:
 class HomingBullet(Bullet):
     def __init__(self, x, y, angle_rad):
         super().__init__(x, y, angle_rad)
-        self.speed = 5           
-        self.turn_speed = 0.08   
-        self.radius = 20          
+        self.speed = HOMING_BULLET_SPEED
+        self.turn_speed = HOMING_TURN_SPEED
+        self.radius = BULLET_RADIUS
 
         # ==========================================
         # TẢI ĐỒ HỌA CHO ĐẠN ĐUỔI
@@ -75,7 +75,7 @@ class HomingBullet(Bullet):
                 min_dist = dist
                 target = enemy
                 
-        if target and min_dist < 400:
+        if target and min_dist < HOMING_RANGE:
             target_angle = math.atan2(target.y - self.y, target.x - self.x)
             current_angle = math.atan2(self.dy, self.dx)
             
@@ -109,8 +109,7 @@ class HomingBullet(Bullet):
 class SniperBullet(Bullet):
     def __init__(self, x, y, angle_rad):
         super().__init__(x, y, angle_rad)
-        self.speed = 12  
-        self.radius = 20  
+        self.radius = BULLET_RADIUS
 
         # ==========================================
         # TẢI ĐỒ HỌA CHO ĐẠN BẮN TỈA
