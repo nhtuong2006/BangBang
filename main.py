@@ -4,6 +4,7 @@ import random
 import math
 import time
 from collections import Counter
+import crash
 from settings import *
 from game_clock import game_clock
 from tank import Tank
@@ -15,7 +16,7 @@ from bush import Bush
 from effects import Explosion
 from fx import Effects
 from audio import Audio
-from storage import Storage, get_save_path
+from storage import Storage, get_crash_path, get_save_path
 from ai import BotBrain, World
 from pathfinding import NavMap
 from waves import Waves
@@ -201,6 +202,17 @@ class Game:
             return
         self.is_recorded = True
         self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id)
+
+    def describe_match(self):
+        """Tình hình lúc xảy ra lỗi, để tác giả dựng lại."""
+        return f"Màn hình: {self.game_state}, tank {self.player.kind.id}, mức {self.difficulty}, đợt {self.waves.number}, {len(self.enemies)} địch"
+
+    def save_before_crash(self):
+        """Cố giữ kỷ lục của ván đang chơi. Lỗi thêm ở đây thì bỏ qua để còn báo được lỗi gốc."""
+        try:
+            self.record_result()
+        except Exception as error:
+            print(f"Cảnh báo: Không lưu được kỷ lục ({error}).")
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -702,6 +714,17 @@ class Game:
 
 
 def main():
+    try:
+        run()
+    except Exception as error:
+        pygame.quit() # Đóng cửa sổ trước, không thì bản toàn màn hình che mất hộp thông báo
+        crash.report(error, get_crash_path(), getattr(error, "match_details", ""))
+        sys.exit(1)
+    pygame.quit()
+    sys.exit()
+
+
+def run():
     # Phải đặt trước pygame.init(): bộ đệm nhỏ để tiếng bắn không bị trễ
     pygame.mixer.pre_init(44100, -16, 2, AUDIO_BUFFER, allowedchanges=0)
     pygame.init()
@@ -713,6 +736,16 @@ def main():
     game.audio.open()
     game.renderer.prepare(game.walls)
     game.menu.prepare()
+    try:
+        play(game)
+    except Exception as error:
+        error.match_details = game.describe_match()
+        game.save_before_crash()
+        raise
+
+
+def play(game):
+    """Vòng lặp chính."""
     player_input = PlayerInput()
     stepper, last = FixedStep(), time.perf_counter()
     while game.running:
@@ -724,9 +757,6 @@ def main():
         pygame.display.flip()
         # Nghỉ tới đúng lúc có bước kế tiếp: giữa hai bước không có gì mới để vẽ
         pygame.time.wait(stepper.get_wait((time.perf_counter() - now) * 1000))
-
-    pygame.quit()
-    sys.exit()
 
 
 if __name__ == "__main__":

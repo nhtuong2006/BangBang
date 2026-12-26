@@ -16,6 +16,10 @@ def get_save_path():
     return os.path.join(base, "BangBang", "save.json")
 
 
+def get_crash_path():
+    return os.path.join(os.path.dirname(get_save_path()), "crash.log")
+
+
 def _number(value, low, high, default):
     """value nếu là số trong khoảng cho phép, không thì default."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):

@@ -8,6 +8,8 @@ Một tựa game bắn xe tank 2D lấy cảm hứng từ siêu phẩm Bang Bang
 
 Bấm "Bắt đầu", chọn tank rồi "Vào trận". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
 
+Nếu game bị lỗi và tự đóng, một hộp thông báo sẽ chỉ chỗ file %APPDATA%\BangBang\crash.log. Hãy gửi file đó cho tác giả, kèm vài chữ về việc bạn đang làm lúc game lỗi. File ghi thời gian, phiên bản game, hệ điều hành và lỗi; tên đăng nhập Windows đã được che đi.
+
 🌟 Tính năng nổi bật
 Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Space, E, Q và chuột phải:
 
@@ -95,6 +97,8 @@ pip install -r requirements.txt
 python main.py
 
 📦 Đóng gói thành .exe (Windows)
+Ra bản mới thì tăng VERSION ở đầu settings.py trước. Số này hiện ở góc menu và trong crash.log.
+
 Bấm đúp vào build.bat, hoặc chạy trong cửa sổ lệnh:
 Bash
 build.bat
@@ -137,6 +141,7 @@ settings.py: Các thông số cài đặt chung (kích thước map, màu sắc,
 assets.py: Nạp, co giãn, xoay và cache ảnh.
 icon.py: Vẽ icon của cửa sổ và file .exe từ ảnh tank.
 build.bat & tools/build_exe.py: Đóng gói thành .exe và .zip.
+crash.py: Ghi lỗi làm game sập vào crash.log và báo cho người chơi.
 game_clock.py: Đồng hồ gameplay, dừng lại khi tạm dừng.
 tests/: Test tự động cho phần logic.
 

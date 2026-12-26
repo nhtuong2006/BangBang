@@ -161,6 +161,8 @@ class Menu:
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
             blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 332))
             blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 415))
+            version = get_outlined_text(f"v{VERSION}", 14, (206, 216, 206))
+            screen.blit(version, version.get_rect(bottomright=(WIDTH - 12, HEIGHT - 10)))
         elif state == "TANK_SELECT":
             screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
             screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
