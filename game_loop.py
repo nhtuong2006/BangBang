@@ -25,6 +25,13 @@ class FixedStep:
         return max(0, math.ceil(STEP - self.left_over - spent))
 
 
+def handle_events(game, player_input, events):
+    """Game nhận sự kiện trước, rồi tới PlayerInput với trạng thái mới nhất: bấm "Tiếp tục" không bắn ra viên đạn nào."""
+    for event in events:
+        game.handle_event(event)
+        player_input.handle_event(event, game.game_state == "PLAYING")
+
+
 def run_steps(game, player_input, stepper, elapsed):
     """Chạy các bước của một khung hình. Trả về số bước.
 

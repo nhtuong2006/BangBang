@@ -19,8 +19,8 @@ from storage import Storage, get_save_path
 from ai import BotBrain, World
 from pathfinding import NavMap
 from waves import Waves
-from player_input import PlayerInput
-from game_loop import FixedStep, run_steps
+from player_input import FOCUS_LOST, PlayerInput
+from game_loop import FixedStep, handle_events, run_steps
 from renderer import Renderer
 from assets import load_image
 from icon import build_icon
@@ -189,6 +189,10 @@ class Game:
             pygame.display.toggle_fullscreen()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
             self.toggle_mute()
+        elif event.type in FOCUS_LOST and self.game_state == "PLAYING":
+            # Chuyển toàn màn hình (F11) cũng báo mất focus trong chốc lát: hỏi lại xem có mất thật không
+            if event.type == pygame.WINDOWMINIMIZED or not pygame.key.get_focused():
+                self.pause()
         self.menu.handle_event(event)
 
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
@@ -668,10 +672,7 @@ def main():
     player_input = PlayerInput()
     stepper, last = FixedStep(), time.perf_counter()
     while game.running:
-        for event in pygame.event.get():
-            game.handle_event(event)
-            if game.game_state == "PLAYING":
-                player_input.handle_event(event)
+        handle_events(game, player_input, pygame.event.get())
         now = time.perf_counter()
         run_steps(game, player_input, stepper, (now - last) * 1000)
         last = now
