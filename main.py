@@ -16,6 +16,9 @@ from pathfinding import NavMap
 from player_input import PlayerInput
 from assets import load_image
 
+# Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
+DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
+
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
 
@@ -94,6 +97,9 @@ class Game:
                     self.game_state = "PLAYING"
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
                     self.running = False
+                for name, keys in zip(DIFFICULTIES, DIFFICULTY_KEYS):
+                    if event.key in keys:
+                        self.difficulty = name
 
         # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
         elif self.game_state == "PLAYING":
@@ -325,6 +331,15 @@ class Game:
             quit_text = self.small_font.render("Nhấn [ESC] hoặc [Q] để Thoát", True, GRAY)
             quit_rect = quit_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 100))
             screen.blit(quit_text, quit_rect)
+
+            # Ba mức độ khó nằm ngang, mức đang chọn được tô vàng và đóng khung
+            for i, name in enumerate(DIFFICULTIES):
+                selected = name == self.difficulty
+                text = self.small_font.render(f"[{i + 1}] {name}", True, YELLOW if selected else GRAY)
+                rect = text.get_rect(center=(WIDTH // 2 + (i - 1) * 140, HEIGHT // 2 + 170))
+                screen.blit(text, rect)
+                if selected:
+                    pygame.draw.rect(screen, YELLOW, rect.inflate(24, 14), 2)
 
         else:
             # Nếu đang ở các trạng thái khác (PLAYING, PAUSED, GAME_OVER), vẽ thế giới game làm nền
