@@ -116,10 +116,6 @@ class Tank(BaseTank):
         if not self.has_body_image:
             self.body_sprite = Sprite(self.make_fallback_body(), rotate=rotate_body) # Đổi màu khi lướt
         self.draw_body(surface, draw_x, draw_y, alpha)
-        if self.is_shielded:
-            pygame.draw.circle(surface, (255, 255, 255), (int(draw_x), int(draw_y)), self.size + 5, 3)
-        if self.is_invincible:
-            pygame.draw.circle(surface, (255, 215, 0), (int(draw_x), int(draw_y)), self.size + 10, 5)
         self.draw_turret(surface, draw_x, draw_y, alpha)
 
     def draw_bars(self, surface, offset_x, offset_y):

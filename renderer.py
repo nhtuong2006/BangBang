@@ -76,11 +76,16 @@ class Renderer:
         for item in game.items:
             self.add_glow(item.x - camera_x, item.y - camera_y, 34, ITEM_GLOW[item.item_type])
             item.draw(screen, camera_x, camera_y)
+        fx.draw_ghosts(screen, camera_x, camera_y)
+        if player.hp > 0 and player.is_invincible:
+            self.draw_invincible_aura(player.x - camera_x, player.y - camera_y, fx.time)
         for tank in tanks:
             tank.draw(screen, camera_x, camera_y)
         for bush in game.bushes:
             bush.update_alpha(tanks)
             bush.draw(screen, camera_x, camera_y)
+        if player.hp > 0 and player.is_shielded:
+            self.draw_shield(player.x - camera_x, player.y - camera_y, fx.time)
         for enemy in game.enemies: # Tia ngắm vẫn hiện khi địch nấp, để người chơi kịp né
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
         for bullet in game.player_bullets + game.enemy_bullets:

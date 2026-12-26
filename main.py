@@ -209,6 +209,8 @@ class Game:
         self.player_bullets.extend(new_bullets)
         if new_bullets: # Bắn chùm cũng chỉ chớp lửa một lần
             self.fx.shot(self.player, new_bullets[0])
+        if self.player.is_dashing:
+            self.fx.dash_trail(self.player)
 
         for track in self.tracks[:]:
             track.update()
