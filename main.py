@@ -477,7 +477,7 @@ class Game:
         player.hp += healed
         player.mp = player.max_mp
         if healed > 0:
-            self.fx.pickup(player.x, player.y, f"+{healed} máu", HP_COLOR)
+            self.fx.pickup(player.x, player.y, f"+{healed} máu", HP_COLOR, below=True)
 
     def get_camera(self):
         """Góc trên bên trái của khung nhìn, được phép ra ngoài map một đoạn bằng lề camera.

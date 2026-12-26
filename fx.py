@@ -133,9 +133,10 @@ class Effects:
         """Số sát thương, bắt đầu từ phía trên thanh máu để không che thanh."""
         self.popup(tank.x, tank.y - tank.size / 2 - HP_BAR_OFFSET - 14, text, color)
 
-    def pickup(self, x, y, text, color):
-        """Nhặt được vật phẩm: chữ bay lên cùng một vòng hạt sáng."""
-        self.popup(x, y - PLAYER_SIZE / 2 - HP_BAR_OFFSET - 14, text, tuple(min(255, c + 60) for c in color), 22)
+    def pickup(self, x, y, text, color, below=False):
+        """Nhặt được vật phẩm: chữ bay lên cùng một vòng hạt sáng. below: chữ nằm dưới xe, nhường chỗ cho chữ báo đợt."""
+        offset = PLAYER_SIZE / 2 + 60 if below else -PLAYER_SIZE / 2 - HP_BAR_OFFSET - 14
+        self.popup(x, y + offset, text, tuple(min(255, c + 60) for c in color), 22)
         for i in range(16):
             self.throw(TWINKLE, x, y, 2 * math.pi * i / 16 + self.rng.uniform(-0.2, 0.2), (70, 230), (380, 760), (3, 5), color)
 
@@ -225,7 +226,10 @@ class Effects:
     # ------------------------------------------------------------------
     def draw_scorches(self, surface, camera_x, camera_y):
         sprite = shared_sprite("scorch", _build_scorch)
+        view = surface.get_rect().inflate(200, 200)
         for x, y, angle, started in self.scorches:
+            if not view.collidepoint(x - camera_x, y - camera_y):
+                continue
             alpha = int(175 * min(1, 2 * self._left(started, SCORCH_DURATION)))
             sprite.draw(surface, x - camera_x, y - camera_y, angle, alpha)
 
