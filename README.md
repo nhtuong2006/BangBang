@@ -22,11 +22,17 @@ Kẻ địch đa dạng (AI Enemies):
 
 🟦 Tank Thường: Tuần tra, thấy bạn thì đuổi, vào tầm 350px thì vừa bắn vừa di chuyển ngang.
 
-🟪 Sniper (Bắn tỉa): Tầm bắn 700px, đạn bay nhanh và sát thương cao, luôn giữ khoảng cách. Tia ngắm đỏ hiện 0,6 giây trước khi bắn: thấy tia là phải né.
+🟪 Sniper (Bắn tỉa): Giữ khoảng cách khoảng 300px, đạn nhanh và sát thương cao. Chỉ khóa mục tiêu khi cả thân xe đã hiện trên màn hình của bạn; tia ngắm đỏ hiện 0,8 giây trước khi bắn: thấy tia là phải né. Tối đa 2 xe cùng lúc.
 
 🟧 Kamikaze (Cảm tử): Không bắn súng, chạy nhanh hơn bạn, biết vòng qua tường và tăng tốc khi còn dưới 250px. Hãy bắn hạ hoặc lướt để né.
 
 Địch không nhìn xuyên tường và không thấy bạn trong bụi cỏ (trừ khi bạn vừa bắn hoặc chúng ở rất gần). Mất dấu bạn thì chúng tìm quanh chỗ thấy lần cuối, bị bắn lén thì đi tìm theo hướng đạn. Xe yếu máu sẽ rút ra sau tường một lúc rồi quay lại đánh.
+
+Năm đợt địch:
+
+🌊 Đợt 1 chỉ có tank thường, đợt 2 thêm Kamikaze, từ đợt 3 thêm Sniper. Xong mỗi đợt bạn được nghỉ 5 giây, hồi 25 máu và đầy năng lượng. Hạ hết đợt 5 là thắng.
+
+⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.3), số địch cùng lúc (5 / 7 / 9), tốc độ phản xạ, độ chính xác và nhịp bắn.
 
 Vật phẩm hỗ trợ (Items):
 
@@ -84,6 +90,7 @@ ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, 
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).
 player_input.py: Đổi bàn phím và chuột thành lệnh.
 ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
+waves.py: Các đợt địch và khoảng nghỉ giữa đợt. Thành phần từng đợt khai báo ở WAVES trong settings.py.
 pathfinding.py: Tìm đường A* trên lưới 40px.
 base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
@@ -103,9 +110,9 @@ Bash
 pip install pytest
 python -m pytest
 
-Chạy giả lập nhiều trận không màn hình để kiểm tra AI (số phát bắn vướng tường, số bot kẹt, FPS):
+Chạy giả lập 20 trận mỗi độ khó với người chơi giả để kiểm tra cân bằng và AI (tỉ lệ thắng, đợt đạt được, sát thương theo loại địch, số bot kẹt, FPS):
 Bash
-python tools/simulate.py
+python tools/simulate.py 20
 
 Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn...):
 Bash

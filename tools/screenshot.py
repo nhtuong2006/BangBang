@@ -4,7 +4,8 @@
 
 Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _tam_dung, _thua, _thang là các
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
-kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên.
+kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
+_giua_dot là lúc nghỉ giữa hai đợt.
 """
 import math
 import os
@@ -40,6 +41,7 @@ def build_scene():
     random.seed(7)
     game = Game(screen, random.Random(7))
     game.game_state = "PLAYING"
+    game.waves.break_until = 0 # Không hiện chữ báo đợt 1
 
     # Người chơi chạy một đoạn để có vệt bánh xe rồi bật khiên
     player = game.player
@@ -139,6 +141,19 @@ def build_low_health():
     return game
 
 
+def build_break():
+    """Vừa hạ xong đợt 1: chữ báo đợt 2, đếm ngược và hồi máu."""
+    game = build_scene()
+    clear_field(game)
+    game.player.hp, game.player.mp = 45, 20
+    game.waves.queue.clear()
+    game.score, game.enemies_killed = 60, 6
+    game.update(Command(), 16)
+    for _ in range(40):
+        game.update(Command(), 16)
+    return game
+
+
 def build_crowded():
     """Nhiều đạn của cả hai bên, có số sát thương, chữ nhặt đồ và một địch đang hiện dần."""
     game = build_scene()
@@ -177,11 +192,12 @@ def main():
     save(build_second_scene(), name + "_2" + extension)
     for corner in (1, 2, 3, 4):
         save(build_corner(corner), f"{name}_goc_{corner}{extension}")
-    for build, suffix in [(build_bottom, "_day_map"), (build_low_health, "_sap_het_mau"), (build_crowded, "_dong_dan")]:
+    for build, suffix in [(build_bottom, "_day_map"), (build_low_health, "_sap_het_mau"), (build_crowded, "_dong_dan"),
+                          (build_break, "_giua_dot")]:
         save(build(), name + suffix + extension)
     game = build_scene()
     game.end_time = END_SCREEN_DELAY
-    game.score, game.enemies_killed = 230, 24
+    game.score, game.enemies_killed, game.waves.number = 230, 24, 3
     for state, suffix in [("START_MENU", "_menu"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
         game.game_state = state
         save(game, name + suffix + extension)
