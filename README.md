@@ -20,11 +20,13 @@ Cơ chế Chiến thuật:
 
 Kẻ địch đa dạng (AI Enemies):
 
-🟦 Tank Thường: Di chuyển và tấn công cơ bản.
+🟦 Tank Thường: Tuần tra, thấy bạn thì đuổi, vào tầm 350px thì vừa bắn vừa di chuyển ngang.
 
-🟪 Sniper (Bắn tỉa): Tầm bắn xa, đạn bay cực nhanh và sát thương cao.
+🟪 Sniper (Bắn tỉa): Tầm bắn 700px, đạn bay nhanh và sát thương cao, luôn giữ khoảng cách. Tia ngắm đỏ hiện 0,6 giây trước khi bắn: thấy tia là phải né.
 
-🟧 Kamikaze (Cảm tử): Không bắn súng, di chuyển cực nhanh và lao thẳng vào người chơi để nổ tung.
+🟧 Kamikaze (Cảm tử): Không bắn súng, chạy nhanh hơn bạn, biết vòng qua tường và tăng tốc khi còn dưới 250px. Hãy bắn hạ hoặc lướt để né.
+
+Địch không nhìn xuyên tường và không thấy bạn trong bụi cỏ (trừ khi bạn vừa bắn hoặc chúng ở rất gần). Mất dấu bạn thì chúng tìm quanh chỗ thấy lần cuối, bị bắn lén thì đi tìm theo hướng đạn. Xe yếu máu sẽ rút ra sau tường một lúc rồi quay lại đánh.
 
 Vật phẩm hỗ trợ (Items):
 
@@ -43,6 +45,7 @@ Kỹ năng Khiên |	E
 Kỹ năng Bắn chùm |	Q
 Tạm dừng game |	ESC
 Bắt đầu/Chơi lại |	ENTER / R
+Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 
 🛠 Yêu cầu hệ thống
 Python 3.x
@@ -64,8 +67,13 @@ python main.py
 
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game và menu.
-tank.py: Logic điều khiển xe tank của người chơi.
-enemy.py: Trí tuệ nhân tạo (AI) và các loại kẻ địch.
+command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).
+player_input.py: Đổi bàn phím và chuột thành lệnh.
+ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
+pathfinding.py: Tìm đường A* trên lưới 40px.
+base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
+tank.py: Xe của người chơi và các kỹ năng.
+enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
@@ -78,6 +86,10 @@ tests/: Test tự động cho phần logic.
 Bash
 pip install pytest
 python -m pytest
+
+Chạy giả lập nhiều trận không màn hình để kiểm tra AI (số phát bắn vướng tường, số bot kẹt, FPS):
+Bash
+python tools/simulate.py
 
 📝 Đóng góp
 Nếu bạn có ý tưởng hay muốn cải thiện game (thêm loại tank mới, map mới...), hãy thoải mái tạo Pull Request hoặc mở Issue nhé!
