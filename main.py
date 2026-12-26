@@ -6,7 +6,7 @@ from settings import *
 from game_clock import game_clock
 from tank import Tank
 from enemy import EnemyTank, SniperEnemy, KamikazeEnemy
-from wall import Wall
+from wall import Wall, arrange_bricks
 from bullet import Bullet, HomingBullet, SniperBullet
 from item import Item
 from bush import Bush
@@ -26,7 +26,7 @@ BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
 
 def create_walls():
-    return [
+    walls = [
         Wall(1000, 800, 400, 80), Wall(1180, 600, 80, 400), Wall(200, 200, 400, 80),
         Wall(200, 200, 80, 300), Wall(400, 500, 200, 80), Wall(1800, 200, 400, 80),
         Wall(2160, 200, 80, 300), Wall(1600, 400, 80, 200), Wall(200, 1200, 80, 400),
@@ -34,6 +34,9 @@ def create_walls():
         Wall(1800, 1600, 400, 80), Wall(1500, 1400, 80, 200), Wall(800, 300, 200, 80),
         Wall(1400, 600, 80, 200), Wall(800, 1100, 80, 200), Wall(1400, 1000, 300, 80),
     ]
+    for wall, bricks in zip(walls, arrange_bricks([wall.rect for wall in walls])):
+        wall.build_image(bricks)
+    return walls
 
 
 def create_bushes():
