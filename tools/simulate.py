@@ -24,7 +24,7 @@ sys.stdout.reconfigure(encoding="utf-8") # Để in được tiếng Việt khi 
 import pygame
 
 from command import DASH, HOMING, SHIELD, SPREAD, Command
-from enemy import KamikazeEnemy
+from enemy import BossEnemy, KamikazeEnemy
 from game_clock import game_clock
 from main import Game
 from settings import *
@@ -263,17 +263,21 @@ def play(job):
 
 
 def measure_fps(frames=1800):
-    """Thời gian tính và vẽ một khung hình khi luôn có đủ số địch của mức khó nhất."""
+    """Thời gian tính và vẽ một khung hình khi luôn có đủ số địch của mức khó nhất, thêm cả boss đang nổi giận."""
     difficulty = list(DIFFICULTIES)[-1]
     count = DIFFICULTIES[difficulty]["max_enemies"]
     game = new_game(99, difficulty)
     game.renderer.prepare(game.walls)
+    game.next_spawn_time = float("inf")
+    game.spawn_enemy(BossEnemy)
+    game.enemies[0].has_summoned = True
     fake = FakePlayer(random.Random(99))
     times = []
     for _ in range(frames):
-        while len(game.enemies) < count:
+        while len(game.enemies) < count + 1:
             game.spawn_enemy()
         game.player.hp = game.player.max_hp
+        game.enemies[0].hp = BOSS_MAX_HP * 0.4
         command = fake.command(game)
         start = time.perf_counter()
         game.update(command, FRAME)
@@ -299,7 +303,7 @@ def main():
 
     # Đo FPS trước, khi máy chưa bận chạy các trận song song
     count, average, p99, worst = measure_fps()
-    print(f"FPS với {count} bot: trung bình {1000 / average:.0f} "
+    print(f"FPS với {count} bot và boss: trung bình {1000 / average:.0f} "
           f"(khung hình {average:.1f} ms, 99% dưới {p99:.1f} ms, chậm nhất {worst:.1f} ms; cần dưới {FRAME:.1f} ms)")
 
     levels = {name: collections.Counter() for name in DIFFICULTIES}

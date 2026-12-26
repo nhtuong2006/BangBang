@@ -5,7 +5,8 @@
 Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _tam_dung, _thua, _thang là các
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
 kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
-_giua_dot là lúc nghỉ giữa hai đợt.
+_giua_dot là lúc nghỉ giữa hai đợt. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
+tròn lúc dưới nửa máu, và lúc chết.
 """
 import math
 import os
@@ -22,7 +23,8 @@ import pygame
 
 from bullet import Bullet, EnemyBullet, HomingBullet, SniperBullet
 from command import Command
-from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
+from enemy import BossEnemy, EnemyTank, KamikazeEnemy, SniperEnemy
+from game_clock import game_clock
 from item import Item
 from main import Game
 from settings import *
@@ -154,6 +156,46 @@ def build_break():
     return game
 
 
+def build_boss(stage):
+    """1: ra mắt, 2: báo trước chùm hình quạt, 3: vòng tròn lúc nổi giận, 4: đang nổ."""
+    game = build_scene()
+    clear_field(game)
+    game.waves.start(len(WAVES))
+    game.waves.queue.clear()
+    game.waves.total, game.waves.killed = 14, 13
+    game.next_spawn_time = float("inf")
+    player = game.player
+    player.x, player.y = 1300, 1350
+    boss = BossEnemy(player.x + 250, player.y - 170) if stage != 3 else BossEnemy(player.x - 210, player.y - 190)
+    boss.body_angle = 120
+    game.enemies = [boss]
+
+    def play_until(condition):
+        while not condition():
+            game.update(Command(), 16)
+
+    if stage == 1:
+        play_until(lambda: game_clock.get_ticks() > boss.intro_until - 700)
+        return game
+    boss.intro_until = boss.ready_at = 0
+    if stage == 4:
+        boss.hp = 1
+        game.player_bullets = [Bullet(boss.x, boss.y, 0)]
+        play_until(lambda: game.wreck)
+        play_until(lambda: game_clock.get_ticks() - game.wreck_started > 1020)
+        return game
+    if stage == 3:
+        boss.hp, boss.attack = 170, "ring"
+        for _ in range(90): # Để khói kịp bốc lên
+            game.fx.smoke(boss)
+            game.fx.update(16)
+    play_until(lambda: boss.locked_angle is not None)
+    play_until(lambda: game_clock.get_ticks() - boss.windup_start > 480)
+    if stage == 3:
+        game.enemies += [place(KamikazeEnemy(player.x + 330, player.y + 120), 200, 0)]
+    return game
+
+
 def build_crowded():
     """Nhiều đạn của cả hai bên, có số sát thương, chữ nhặt đồ và một địch đang hiện dần."""
     game = build_scene()
@@ -195,6 +237,8 @@ def main():
     for build, suffix in [(build_bottom, "_day_map"), (build_low_health, "_sap_het_mau"), (build_crowded, "_dong_dan"),
                           (build_break, "_giua_dot")]:
         save(build(), name + suffix + extension)
+    for stage in (1, 2, 3, 4):
+        save(build_boss(stage), f"{name}_boss_{stage}{extension}")
     game = build_scene()
     game.end_time = END_SCREEN_DELAY
     game.score, game.enemies_killed, game.waves.number = 230, 24, 3

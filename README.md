@@ -30,7 +30,9 @@ Kẻ địch đa dạng (AI Enemies):
 
 Năm đợt địch:
 
-🌊 Đợt 1 chỉ có tank thường, đợt 2 thêm Kamikaze, từ đợt 3 thêm Sniper. Xong mỗi đợt bạn được nghỉ 5 giây, hồi 25 máu và đầy năng lượng. Hạ hết đợt 5 là thắng.
+🌊 Đợt 1 chỉ có tank thường, đợt 2 thêm Kamikaze, từ đợt 3 thêm Sniper. Xong mỗi đợt bạn được nghỉ 5 giây, hồi 25 máu và đầy năng lượng. Hạ hết đợt 5 thì boss xuất hiện.
+
+👹 Boss Trùm Thiết Giáp: xe to gấp đôi xe bạn, 400 máu, chậm nhưng không bao giờ rút lui và luôn tìm được chỗ bắn tới bạn. Hai đòn luân phiên là chùm 5 viên hình quạt và vòng 12 viên quanh thân; vùng đỏ trên đất hiện đúng đường đạn 0,8 giây trước khi bắn. Đứng cách boss từ 300px thì lách được qua khe giữa hai viên, gần hơn thì phải dùng khiên hoặc lướt. Dưới nửa máu boss bốc khói, ra đòn nhanh hơn 30% và gọi thêm 2 Kamikaze. Hạ được boss là thắng, nhưng chết cùng lúc với nó vẫn là thua.
 
 ⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.3), số địch cùng lúc (5 / 7 / 9), tốc độ phản xạ, độ chính xác và nhịp bắn.
 
@@ -96,7 +98,7 @@ base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt b�
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
 fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung, viền đỏ, số sát thương). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
 tank.py: Xe của người chơi và các kỹ năng.
-enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py.
+enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
@@ -114,7 +116,7 @@ Chạy giả lập 20 trận mỗi độ khó với người chơi giả để k
 Bash
 python tools/simulate.py 20
 
-Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn...):
+Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss...):
 Bash
 python tools/screenshot.py
 
