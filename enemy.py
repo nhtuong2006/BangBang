@@ -243,25 +243,31 @@ class BossEnemy(EnemyTank):
             return
         progress = min(1, (game_clock.get_ticks() - self.windup_start) / BOSS_WINDUP)
         overlay = shared_sprite("boss warning", build_warning_layer)
-        overlay.fill(BLACK)
-        lanes = [((start[0] - offset_x, start[1] - offset_y), (end[0] - offset_x, end[1] - offset_y))
+        overlay.fill((0, 0, 0, 0))
+        # Cắt phần nằm xa ngoài màn hình: pygame vẫn tốn công quét qua phần đó
+        near = overlay.get_rect().inflate(4 * BULLET_RADIUS, 4 * BULLET_RADIUS)
+        lanes = [near.clipline(start[0] - offset_x, start[1] - offset_y, end[0] - offset_x, end[1] - offset_y)
                  for start, end in self.lanes]
+        lanes = [lane for lane in lanes if lane]
         # Viền sáng, nền đỏ, rồi lõi sáng nở dần tới kín làn đúng lúc bắn
         for width, color in ((BULLET_RADIUS, (255, 90, 90)), (BULLET_RADIUS - 2, (150, 0, 16)), ((BULLET_RADIUS - 2) * progress, (240, 10, 36))):
             for start, end in lanes:
-                draw_lane(overlay, start, end, width, color)
+                draw_lane(overlay, start, end, width, (*color, WARNING_ALPHA))
         surface.blit(overlay, (0, 0))
 
     def draw_bars(self, surface, offset_x, offset_y):
         pass # Thanh máu lớn nằm ở đầu màn hình
 
 
+WARNING_ALPHA = 170
+
+
 def build_warning_layer():
-    """Lớp vẽ tạm cho vùng đỏ: vẽ đặc rồi mới làm mờ cả lớp, để chỗ các làn chồng nhau không đậm hơn."""
-    layer = pygame.Surface((WIDTH, HEIGHT))
-    layer.set_colorkey(BLACK)
-    layer.set_alpha(170)
-    return layer
+    """Lớp vẽ tạm cho vùng đỏ. Các làn ghi đè lên nhau ở đây nên chỗ chồng nhau không đậm hơn.
+
+    Độ mờ nằm sẵn trong từng điểm ảnh: pygame dán kiểu này nhanh hơn hẳn kiểu làm mờ cả lớp.
+    """
+    return pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
 
 
 def draw_lane(surface, start, end, half_width, color):

@@ -59,8 +59,11 @@ class TrackMark:
         self.x = x
         self.y = y
         # Xoay ảnh vệt bánh xe theo hướng di chuyển
-        self.image = pygame.transform.rotozoom(image, -angle_deg, 1)
-        self.rect = self.image.get_rect(center=(self.x, self.y))
+        rotated = pygame.transform.rotozoom(image, -angle_deg, 1)
+        # Phần lớn ảnh là khoảng trống: cắt bỏ để mỗi khung hình vẽ nhanh hơn
+        area = rotated.get_bounding_rect()
+        self.image = rotated.subsurface(area)
+        self.rect = area.move(rotated.get_rect(center=(self.x, self.y)).topleft)
         
         self.alpha = 150        # Độ đậm ban đầu (Cao nhất là 255)
         self.fade_speed = 1.5   # Tốc độ mờ dần (Số càng to mờ càng nhanh)

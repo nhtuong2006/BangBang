@@ -66,8 +66,9 @@ class Renderer:
 
         # 1. Nền và vệt bánh
         screen.blit(shared_sprite("world", build_world), (0, 0), view.move(BORDER_SIZE, BORDER_SIZE))
-        for track in game.tracks:
-            track.draw(screen, camera_x, camera_y)
+        for track in game.tracks: # Địch ở khắp map nên phần lớn vệt bánh nằm ngoài màn hình
+            if track.rect.colliderect(view):
+                track.draw(screen, camera_x, camera_y)
         fx.draw_scorches(screen, camera_x, camera_y)
         for enemy in game.enemies:
             enemy.draw_ground_warning(screen, camera_x, camera_y)
@@ -78,7 +79,9 @@ class Renderer:
                 screen.blit(image, rect.move(-camera_x, -camera_y))
         for bush in game.bushes:
             bush.draw_shadow(screen, camera_x, camera_y)
-        for tank in tanks:
+        # Ảnh xoay chéo, nòng súng, bóng và thanh máu đều nằm gọn trong vùng nới thêm một thân xe mỗi phía
+        near = [tank for tank in tanks if tank.get_rect().inflate(2 * tank.size, 2 * tank.size).colliderect(view)]
+        for tank in near:
             tank.draw_shadow(screen, camera_x, camera_y)
 
         # 3. Vật thể từ thấp lên cao
@@ -95,7 +98,7 @@ class Renderer:
         fx.draw_ghosts(screen, camera_x, camera_y)
         if player.hp > 0 and player.is_invincible:
             self.draw_invincible_aura(player.x - camera_x, player.y - camera_y, fx.time)
-        for tank in tanks:
+        for tank in near:
             tank.draw(screen, camera_x, camera_y)
         for bush in game.bushes:
             bush.update_alpha(tanks)
@@ -117,7 +120,7 @@ class Renderer:
         # 4. Không khí chung và thanh máu
         screen.blit(shared_sprite("vignette", build_vignette), (0, 0))
         fx.draw_edges(screen, 0 < player.hp < player.max_hp * LOW_HP_RATIO)
-        for tank in tanks:
+        for tank in near:
             tank.draw_bars(screen, camera_x, camera_y)
         fx.draw_popups(screen, camera_x, camera_y)
 
@@ -341,7 +344,9 @@ def build_vignette():
             distance = math.hypot(dx, dy) / math.sqrt(2)
             strength = max(0.0, (distance - 0.5) / 0.5)
             small.set_at((c, r), (8, 14, 4, int(VIGNETTE_ALPHA * strength ** 1.5)))
-    return pygame.transform.smoothscale(small, (WIDTH, HEIGHT))
+    image = pygame.transform.smoothscale(small, (WIDTH, HEIGHT))
+    image.set_alpha(255, pygame.RLEACCEL) # Gần nửa ảnh trong suốt: nén lại để dán nhanh hơn
+    return image
 
 
 def build_wall_shadows(walls):
