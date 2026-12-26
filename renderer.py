@@ -68,6 +68,7 @@ class Renderer:
             explosion.draw(screen, camera_x, camera_y)
 
         # 4. Không khí chung và thanh máu
+        screen.blit(shared_sprite("vignette", build_vignette), (0, 0))
         for tank in tanks:
             tank.draw_bars(screen, camera_x, camera_y)
 
@@ -91,6 +92,32 @@ def build_ground():
         for y in range(0, MAP_HEIGHT, 60):
             pygame.draw.line(ground, (180, 200, 210), (0, y), (MAP_WIDTH, y), 2)
 
+    rng = random.Random(GROUND_SEED)
+
+    def anywhere():
+        return rng.randrange(MAP_WIDTH), rng.randrange(MAP_HEIGHT)
+
+    # Mảng cỏ đậm nhạt rất lớn phá đi cảm giác lát gạch lặp lại
+    for _ in range(46):
+        color = rng.choice([(28, 62, 14, 60), (150, 170, 60, 36), (44, 84, 20, 54)])
+        _blit_center(ground, _soft_patch(rng, rng.randint(240, 460), color), anywhere())
+    for _ in range(26):
+        x, y = anywhere()
+        size = rng.randint(90, 210)
+        _blit_center(ground, _soft_patch(rng, size, (112, 84, 46, 150)), (x, y))
+        _blit_center(ground, _soft_patch(rng, int(size * 0.6), (134, 104, 62, 130)), (x, y))
+        for _ in range(size // 14): # Sỏi vụn nằm trong mảng đất
+            _draw_pebble(ground, rng, x + rng.gauss(0, size / 5), y + rng.gauss(0, size / 5))
+    for _ in range(38):
+        x, y = anywhere()
+        for _ in range(rng.randint(1, 4)):
+            _draw_pebble(ground, rng, x + rng.gauss(0, 14), y + rng.gauss(0, 14))
+    flowers = [_make_flower(petal) for petal in ((240, 240, 232), (244, 214, 92), (206, 160, 222))]
+    for _ in range(60):
+        x, y = anywhere()
+        flower = rng.choice(flowers)
+        for _ in range(rng.randint(2, 6)):
+            _blit_center(ground, flower, (x + rng.gauss(0, 26), y + rng.gauss(0, 26)))
     return ground
 
 
