@@ -19,6 +19,8 @@ RETREAT = "RETREAT"     # Yếu máu, núp sau tường một lúc
 
 ARRIVE_DISTANCE = 20    # Coi như đã tới nơi
 WAYPOINT_DISTANCE = 8
+BOXED_IN_TIME = 400     # Bị vướng cả hai bên trong chừng này ms thì đứng yên
+HOLD_TIME = 1000
 SPOT_DISTANCE = 1       # Chỗ bắn của boss có khi rất hẹp nên phải tới sát
 LOOK_AHEAD = 24         # Khoảng kiểm tra trước khi bước ngang lúc đang bắn
 
@@ -100,6 +102,8 @@ class BotBrain:
 
         self.strafe_side = rng.choice((-1, 1))
         self.next_strafe_flip = 0
+        self.last_blocked = -math.inf   # Lần gần nhất phải đổi hướng đi ngang vì vướng
+        self.hold_until = 0             # Hai bên đều vướng: đứng yên mà bắn tới lúc này
         self.aim_error = self.roll_aim_error()
         self.aimed_shot = tank.last_shot_time # Phát bắn gần nhất đã tính độ lệch
 
@@ -297,6 +301,8 @@ class BotBrain:
         """Đi ngang quanh người chơi, đồng thời giữ khoảng cách ưa thích của loại xe này."""
         if self.tank.locked_angle is not None:
             return (0, 0) # Đang ngắm bằng tia laser thì đứng yên
+        if world.now < self.hold_until:
+            return (0, 0)
         if world.now >= self.next_strafe_flip:
             self.next_strafe_flip = world.now + self.rng.uniform(1200, 2500)
             self.strafe_side = -self.strafe_side
@@ -311,7 +317,12 @@ class BotBrain:
             x, y = to_x * forward - to_y * sideways, to_y * forward + to_x * sideways
             length = math.hypot(x, y)
             if length and self.can_step(x / length, y / length, world):
-                if sideways:
+                if sideways == -side:
+                    if world.now - self.last_blocked < BOXED_IN_TIME:
+                        # Vừa đổi hướng xong lại vướng: khe quá hẹp, đi nữa chỉ rung tại chỗ
+                        self.hold_until = world.now + HOLD_TIME
+                        return (0, 0)
+                    self.last_blocked = world.now
                     self.strafe_side = sideways
                 return (x / length, y / length)
         return (0, 0)

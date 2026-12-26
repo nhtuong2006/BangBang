@@ -344,3 +344,19 @@ def test_bot_never_idles_next_to_a_corner(arena, enemy_type, position, goal):
     goals = []
     run(arena, 20000, lambda: goals.append(bot.controller.goal))
     assert any(g != goal for g in goals)  # đã tới nơi và chọn điểm khác
+
+
+def test_bot_does_not_shake_in_a_narrow_corridor(arena):
+    """Hai bên đều vướng thì đứng yên mà bắn, không đổi hướng liên tục từng khung hình."""
+    arena.walls = main.create_walls()
+    arena.player.x, arena.player.y = 1153, 1153
+    bot = add_bot(arena, EnemyTank, 1331 - 1153, 959 - 1153)
+    run(arena, 1000)
+    turns, before = 0, 0
+    for _ in range(180):
+        arena.update(Keys(), 16)
+        now = bot.last_command.move_y
+        turns += before * now < 0
+        before = now or before
+    assert bot.controller.state == ATTACK
+    assert turns <= 8
