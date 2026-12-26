@@ -242,8 +242,10 @@ def main():
     game = build_scene()
     game.end_time = END_SCREEN_DELAY
     game.score, game.enemies_killed, game.waves.number = 230, 24, 3
+    game.storage.add_result(game.difficulty, 340, 4)
     for state, suffix in [("START_MENU", "_menu"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
         game.game_state = state
+        game.is_new_record = state == "VICTORY"
         save(game, name + suffix + extension)
 
 

@@ -48,6 +48,12 @@ Dễ nhìn khi chiến đấu:
 
 🗺️ Bản đồ nhỏ ở góc dưới bên phải và mũi tên đỏ chỉ 3 địch gần nhất ngoài màn hình. Địch đang nấp trong bụi không hiện ở cả hai chỗ.
 
+Âm thanh:
+
+🔊 Mỗi loại súng một tiếng riêng, tiếng ở xa thì nhỏ hơn và lệch trái/phải theo vị trí. Có cảnh báo khi sniper ngắm, Kamikaze lao tới (bíp dồn dần), boss tụ đòn và khi bạn sắp hết máu. Nhạc nền đổi theo menu, chiến đấu và boss. Địch nấp trong bụi không bị lộ vị trí qua tiếng. Máy không có loa thì game vẫn chạy, chỉ im lặng.
+
+🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng độ khó. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
+
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
 🎮 Hướng dẫn điều khiển
@@ -63,6 +69,7 @@ Tạm dừng game |	ESC
 Bắt đầu/Chơi lại |	ENTER / R
 Về menu (khi tạm dừng hoặc hết trận) |	Q
 Bật/tắt toàn màn hình |	F11
+Tắt/mở tiếng |	M
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 
@@ -97,6 +104,9 @@ pathfinding.py: Tìm đường A* trên lưới 40px.
 base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
 fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung, viền đỏ, số sát thương). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
+audio.py: Âm thanh. Game báo sự kiện giống như với fx.py; lớp này lo vị trí, số tiếng cùng lúc, ưu tiên cảnh báo và chuyển nhạc.
+storage.py: Lưu cài đặt và kỷ lục vào thư mục người dùng.
+sounds/: Các file .wav do tools/make_sounds.py tạo ra, không tải từ đâu về.
 tank.py: Xe của người chơi và các kỹ năng.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
@@ -119,6 +129,14 @@ python tools/simulate.py 20
 Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss...):
 Bash
 python tools/screenshot.py
+
+Nghe thử lần lượt từng tiếng kèm tên (thêm tên để chỉ nghe tiếng đó, ví dụ shot_sniper hoặc music):
+Bash
+python tools/preview_sounds.py
+
+Muốn đổi một tiếng thì sửa hàm cùng tên trong tools/make_sounds.py rồi tạo lại:
+Bash
+python tools/make_sounds.py shot_sniper
 
 📝 Đóng góp
 Nếu bạn có ý tưởng hay muốn cải thiện game (thêm loại tank mới, map mới...), hãy thoải mái tạo Pull Request hoặc mở Issue nhé!
