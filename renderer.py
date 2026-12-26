@@ -58,6 +58,7 @@ class Renderer:
         for tank in tanks:
             tank.draw(screen, camera_x, camera_y)
         for bush in game.bushes:
+            bush.update_alpha(tanks)
             bush.draw(screen, camera_x, camera_y)
         for enemy in game.enemies: # Tia ngắm vẫn hiện khi địch nấp, để người chơi kịp né
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
