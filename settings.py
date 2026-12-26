@@ -140,13 +140,13 @@ ENEMY_KEEP_DISTANCE = (180, 300) # Khoảng cách (gần nhất, xa nhất) mu�
 SNIPER_SIZE = 80
 SNIPER_TURRET_ZOOM = 1.3
 SNIPER_MAX_HP = 40
-SNIPER_BULLET_DAMAGE = 20
+SNIPER_BULLET_DAMAGE = 15
 SNIPER_BULLET_SPEED = 12
 SNIPER_AIM_TIME = 600           # Tia ngắm hiện bấy lâu trước khi bắn
 SNIPER_LASER_LENGTH = 1000
 SNIPER_SIGHT_RANGE = 700
-SNIPER_ATTACK_RANGE = 700
-SNIPER_KEEP_DISTANCE = (450, 600)
+SNIPER_ATTACK_RANGE = 470       # Còn phải nằm trọn trong khung nhìn mới được khóa mục tiêu
+SNIPER_KEEP_DISTANCE = (260, 330) # Phải nhỏ hơn nửa chiều cao màn hình trừ nửa thân xe (344)
 
 KAMIKAZE_SIZE = 100
 KAMIKAZE_SPEED = 2.6            # Nhanh hơn người chơi: phải bắn hạ hoặc lướt để né

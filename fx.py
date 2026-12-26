@@ -119,6 +119,10 @@ class Effects:
         self.popups.append(Popup(x + self.rng.uniform(-10, 10), y, text, color, size, self.time))
         del self.popups[:-MAX_POPUPS]
 
+    def damage_number(self, tank, text, color):
+        """Số sát thương, bắt đầu từ phía trên thanh máu để không che thanh."""
+        self.popup(tank.x, tank.y - tank.size / 2 - HP_BAR_OFFSET - 14, text, color)
+
     def pickup(self, x, y, text, color):
         """Nhặt được vật phẩm: chữ bay lên cùng một vòng hạt sáng."""
         self.popup(x, y - 24, text, tuple(min(255, c + 60) for c in color), 22)

@@ -230,7 +230,7 @@ class Game:
         self.fx.tank_hit(player)
         self.fx.add_shake(SHAKE_DAMAGE)
         self.fx.hurt(source_angle)
-        self.fx.popup(player.x, player.y - player.size / 2, f"-{amount}", (255, 110, 96))
+        self.fx.damage_number(player, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
 
@@ -274,7 +274,7 @@ class Game:
 
         if self.nav.walls is not self.walls:
             self.build_nav()
-        world = World(self.player, self.walls, self.nav, current_time)
+        world = World(self.player, self.walls, self.nav, current_time, pygame.Rect(*self.get_camera(), WIDTH, HEIGHT))
 
         for enemy in self.enemies[:]:
             enemy.is_hidden = False
@@ -319,7 +319,7 @@ class Game:
                 if distance < (enemy.size // 2) + bullet.radius:
                     enemy.hp -= PLAYER_BULLET_DAMAGE
                     if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
-                        self.fx.popup(enemy.x, enemy.y - enemy.size / 2, str(PLAYER_BULLET_DAMAGE), WHITE)
+                        self.fx.damage_number(enemy, str(PLAYER_BULLET_DAMAGE), WHITE)
                     self.fx.tank_hit(enemy)
                     hit_something = True
                     if enemy.controller:

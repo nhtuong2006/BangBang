@@ -5,6 +5,7 @@ của lớp tank trong enemy.py, nên thêm loại mới không cần sửa file
 """
 import math
 from dataclasses import dataclass
+import pygame
 from command import BOOST, Command
 from effects import turn_towards
 from pathfinding import NavMap
@@ -28,6 +29,7 @@ class World:
     walls: list
     nav: NavMap
     now: float
+    view: pygame.Rect # Khung nhìn của người chơi, theo tọa độ trong map
 
 
 def can_see(tank, player, walls):
@@ -37,6 +39,11 @@ def can_see(tank, player, walls):
     if player.is_concealed() and distance >= BUSH_SPOT_RANGE:
         return False
     return not any(wall.rect.clipline(tank.x, tank.y, player.x, player.y) for wall in walls)
+
+
+def is_in_view(tank, view):
+    """Toàn bộ thân xe hiện trên màn hình người chơi. Ở ngoài mà bắn thì người chơi không có cách nào né."""
+    return view.contains(tank.get_rect())
 
 
 def aim_at(tank, player):
@@ -140,9 +147,11 @@ class BotBrain:
     def can_attack(self, world):
         tank, player = self.tank, world.player
         dx, dy = player.x - tank.x, player.y - tank.y
-        if math.hypot(dx, dy) > tank.ATTACK_RANGE:
+        # Đã khóa mục tiêu thì người chơi lùi thêm vài pixel không làm hủy phát bắn
+        if math.hypot(dx, dy) > tank.ATTACK_RANGE and tank.locked_angle is None:
             return False
-        return tank.RAMS or is_shot_clear(tank, player, aim_at(tank, player)[0], world.walls)
+        return tank.RAMS or (is_in_view(tank, world.view)
+                             and is_shot_clear(tank, player, aim_at(tank, player)[0], world.walls))
 
     def start_search(self, point):
         self.state = SEARCH
