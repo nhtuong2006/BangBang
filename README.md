@@ -78,7 +78,7 @@ Kỹ năng 3 (Chùm / Đạn nổ / Bắn dồn / Xuyên) |	Q
 Kỹ năng 4 (Đuổi / Sửa / Mìn / Tích lực) |	Chuột phải (Right Click)
 Tạm dừng game |	ESC (tự tạm dừng khi bạn chuyển sang cửa sổ khác hoặc thu nhỏ game). Chơi tiếp thì game đếm 3-2-1 trước khi chạy
 Bắt đầu/Chơi lại |	ENTER / R
-Về menu (khi tạm dừng hoặc hết trận) |	Q
+Về menu (khi tạm dừng hoặc hết trận) |	Q (đang chơi dở thì game hỏi lại trước khi bỏ ván)
 Bật/tắt toàn màn hình |	F11
 Tắt/mở tiếng |	M
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
@@ -107,6 +107,8 @@ Thêm ảnh mới vào game thì ghi tên ảnh vào IMAGES trong tools/build_ex
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game.
 menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
+widgets.py: Nút bấm và thanh kéo dùng chung.
+overlays.py: Các bảng mở đè lên màn hình (bảng hỏi lại).
 hud.py: HUD trong trận (điểm, máu và năng lượng, kỹ năng, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm). Khung nào che xe thì tự mờ đi.
 ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, icon vẽ bằng code.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).

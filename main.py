@@ -27,6 +27,7 @@ from icon import build_icon
 from hud import Hud
 from tanks import TANK_TYPES
 from menu import Menu
+from overlays import ENTER_KEYS
 from ui import GOLD, HP_COLOR
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
@@ -34,7 +35,6 @@ DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pyga
 
 # Phím chọn tank, theo thứ tự trong TANKS
 TANK_KEYS = [(pygame.K_1 + i, pygame.K_KP1 + i) for i in range(9)]
-ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
 # Loại xuất hiện nhiều lần thì dễ được chọn hơn. Boss chỉ ra theo WAVES nên không nằm ở đây
 ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
@@ -167,6 +167,12 @@ class Game:
         self.game_state = "START_MENU"
         self.audio.click()
 
+    def ask_leave(self):
+        self.menu.ask("Bỏ ván này?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", self.go_to_menu)
+
+    def ask_quit(self):
+        self.menu.ask("Thoát game?", "Kỷ lục và cài đặt đã được lưu.", self.quit)
+
     def quit(self):
         self.record_result()
         self.running = False
@@ -199,6 +205,10 @@ class Game:
             if event.type == pygame.WINDOWMINIMIZED or not pygame.key.get_focused():
                 self.pause()
         self.menu.handle_event(event)
+        if self.menu.overlay:
+            if event.type == pygame.KEYDOWN:
+                self.menu.overlay.handle_key(event.key)
+            return
 
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
         if self.game_state == "START_MENU":
@@ -206,7 +216,7 @@ class Game:
                 if event.key in ENTER_KEYS: # Nhấn ENTER để sang màn chọn tank
                     self.choose_tank()
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
-                    self.quit()
+                    self.ask_quit()
                 for name, keys in zip(DIFFICULTIES, DIFFICULTY_KEYS):
                     if event.key in keys:
                         self.set_difficulty(name)
@@ -238,7 +248,7 @@ class Game:
                 if event.key == pygame.K_ESCAPE or event.key == pygame.K_c:
                     self.resume() # Trở lại chơi
                 elif event.key == pygame.K_q:
-                    self.go_to_menu()
+                    self.ask_leave()
 
         # 4. XỬ LÝ SỰ KIỆN: KHI GAME OVER HOẶC CHIẾN THẮNG
         elif self.game_state in ["GAME_OVER", "VICTORY"]:

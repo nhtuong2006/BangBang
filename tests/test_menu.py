@@ -56,6 +56,8 @@ def test_difficulty_buttons(game, name):
 def test_quit_button(game):
     game.game_state = "START_MENU"
     click(game, "Thoát")
+    assert game.running
+    click(game, "Có")
     assert not game.running
 
 
@@ -67,6 +69,7 @@ def test_pause_buttons(game):
     assert game.score == 30
     game.game_state = "PAUSED"
     click(game, "Về menu")
+    click(game, "Có")
     assert game.game_state == "START_MENU"
 
 
@@ -89,6 +92,8 @@ def test_keys_shown_on_buttons_do_the_same_thing(game):
                                  ("GAME_OVER", pygame.K_r, "PLAYING"), ("VICTORY", pygame.K_q, "START_MENU")]:
         game.game_state = state
         game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key))
+        if game.menu.overlay: # Bỏ ván đang chơi thì bị hỏi lại
+            click(game, "Có")
         assert game.game_state == expected
 
 

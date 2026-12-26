@@ -9,62 +9,15 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
+from overlays import Question
 from renderer import Renderer
 from tank import Tank
 from tank_cards import build_cards, draw_tip, get_tip
 from tanks import TANK_TYPES
-from ui import (DISABLED_COLOR, GOLD, PANEL_COLOR, SCALE, TITLE_GOLD, TITLE_RED, TITLE_WHITE,
-                blit_center, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
+from ui import GOLD, PANEL_COLOR, TITLE_GOLD, TITLE_RED, TITLE_WHITE, blit_center, get_outlined_text, get_text, get_title, rounded_box
+from widgets import CENTER, DARK_BUTTON, GREEN_BUTTON, RED_BUTTON, Button, Slider
 
-GREEN_BUTTON = (52, 142, 66)
-RED_BUTTON = (142, 58, 50)
-DARK_BUTTON = (44, 56, 52)
-CENTER = WIDTH // 2
 SELECT_HINT = "Bấm vào thẻ, phím số hoặc phím ← → để chọn. Rê chuột vào biểu tượng kỹ năng để xem giải thích"
-
-
-class Button:
-    def __init__(self, label, key, center, size, color, action, is_selected=None):
-        self.label = label
-        self.key = key              # Tên phím tắt ghi trên nút
-        self.rect = pygame.Rect((0, 0), size)
-        self.rect.center = center
-        self.color = color
-        self.action = action
-        self.is_selected = is_selected or (lambda: False)
-
-    def draw(self, screen, hovered, pressed):
-        label = self.label() if callable(self.label) else self.label
-        image = get_button_image(label, self.key, self.rect.size, self.color, hovered, self.is_selected())
-        screen.blit(image, self.rect.move(0, 2 if pressed else 0))
-
-
-class Slider:
-    """Thanh kéo từ 0% tới 100%."""
-
-    def __init__(self, label, center_y, get_value, set_value):
-        self.label = label
-        self.track = pygame.Rect(CENTER - 60, center_y - 4, 180, 8)
-        self.area = self.track.inflate(24, 22) # Vùng bấm rộng hơn hình vẽ cho dễ trúng
-        self.get_value = get_value
-        self.set_value = set_value
-
-    def drag(self, x):
-        self.set_value(max(0.0, min(1.0, (x - self.track.x) / (self.track.width - 1))))
-
-    def draw(self, screen, active, muted):
-        value = self.get_value()
-        color = DISABLED_COLOR if muted else GOLD
-        label = get_text(self.label, 17, (222, 230, 220), bold=False)
-        screen.blit(label, label.get_rect(midright=(self.track.x - 18, self.track.centery)))
-        screen.blit(rounded_box(self.track.size, 4, (6, 10, 8, 230), (150, 170, 150, 120), 1), self.track)
-        filled = round(self.track.width * value)
-        if filled >= 8:
-            screen.blit(rounded_box((filled, 8), 4, color), self.track)
-        knob = rounded_box((22, 22) if active else (18, 18), 11 if active else 9, WHITE if active else (226, 232, 226), (20, 28, 22))
-        blit_center(screen, knob, (self.track.x + filled, self.track.centery))
-        number = get_text(f"{round(value * 100)}%", 15, color)
-        screen.blit(number, number.get_rect(midleft=(self.track.right + 18, self.track.centery)))
 
 
 class Menu:
@@ -72,6 +25,7 @@ class Menu:
         self.game = game
         self._pressed = None        # Nút đang được giữ chuột
         self._dragging = None       # Thanh đang được kéo
+        self.overlay = None         # Bảng đang mở đè lên màn hình, xem overlays.py
         self._hovered = None        # Nút chuột đang chỉ vào, để chỉ kêu một lần
         big, small = (300, 58), (300, 48)
 
@@ -96,19 +50,30 @@ class Menu:
                                          Button("Vào trận", "ENTER", (CENTER + 118, 660), big, GREEN_BUTTON, game.start)],
             "START_MENU": [difficulty_button(i, name) for i, name in enumerate(DIFFICULTIES)] + [
                 Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.choose_tank),
-                Button("Thoát", "ESC", (CENTER, 530), small, RED_BUTTON, game.quit), mute_button(688)],
+                Button("Thoát", "ESC", (CENTER, 530), small, RED_BUTTON, game.ask_quit), mute_button(688)],
             "PAUSED": [Button("Tiếp tục", "ESC", (CENTER, 400), big, GREEN_BUTTON, game.resume),
-                       Button("Về menu", "Q", (CENTER, 470), small, DARK_BUTTON, game.go_to_menu), mute_button(620)],
+                       Button("Về menu", "Q", (CENTER, 470), small, DARK_BUTTON, game.ask_leave), mute_button(620)],
             "GAME_OVER": end_buttons,
             "VICTORY": end_buttons,
         }
 
     def get_buttons(self):
-        """Các nút đang hiện trên màn hình."""
+        """Các nút bấm được lúc này. Có bảng đè lên thì chỉ nút của bảng."""
+        return self.overlay.buttons if self.overlay else self.get_screen_buttons()
+
+    def get_screen_buttons(self):
         return [] if self.is_waiting() else self.buttons.get(self.game.game_state, [])
 
     def get_sliders(self):
-        return self.sliders.get(self.game.game_state, [])
+        return [] if self.overlay else self.sliders.get(self.game.game_state, [])
+
+    def ask(self, title, note, action):
+        self.overlay = Question(title, note, action, self.close_overlay)
+        self.game.audio.click()
+
+    def close_overlay(self):
+        self.overlay = None
+        self.game.audio.click()
 
     def is_waiting(self):
         """Vừa hết trận: chưa hiện bảng để thấy trọn vụ nổ và người đang bắn dồn dập không bấm nhầm."""
@@ -125,6 +90,8 @@ class Menu:
             hovered = self.find_button(event.pos)
             if hovered and hovered is not self._hovered:
                 self.game.audio.hover()
+                if self.overlay:
+                    self.overlay.hover(hovered)
             self._hovered = hovered
         elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
             self._pressed = self.find_button(event.pos)
@@ -203,16 +170,22 @@ class Menu:
                     blit_center(screen, get_title("KỶ LỤC MỚI!", 26, TITLE_GOLD), (CENTER, 387))
                 else:
                     blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 387))
-        hovered = self.find_button(pygame.mouse.get_pos())
-        for button in self.get_buttons():
-            held = button is self._pressed
-            button.draw(screen, button is hovered, held and button is hovered)
-        for slider in self.get_sliders():
-            active = slider is self._dragging or slider.area.collidepoint(pygame.mouse.get_pos())
+        self.draw_buttons(screen, self.get_screen_buttons())
+        for slider in self.sliders.get(state, []):
+            active = slider is self._dragging or (not self.overlay and slider.area.collidepoint(pygame.mouse.get_pos()))
             slider.draw(screen, active, self.game.storage.muted)
         pointed = self.find_skill(pygame.mouse.get_pos())
         if pointed:
             draw_tip(screen, *pointed)
+        if self.overlay:
+            screen.blit(shared_sprite("dim", build_dim), (0, 0))
+            self.overlay.draw(screen)
+            self.draw_buttons(screen, self.overlay.buttons)
+
+    def draw_buttons(self, screen, buttons):
+        hovered = self.find_button(pygame.mouse.get_pos()) # Nút nằm dưới bảng thì không sáng lên
+        for button in buttons:
+            button.draw(screen, button is hovered, button is hovered and button is self._pressed)
 
     def draw_panel(self, screen, center_y, height):
         blit_center(screen, rounded_box((500, height), 22, (*PANEL_COLOR[:3], 225), (150, 170, 150, 170)), (CENTER, center_y))
@@ -230,39 +203,6 @@ class Menu:
 # ----------------------------------------------------------------------
 # Dựng sẵn một lần
 # ----------------------------------------------------------------------
-def _lighter(color, amount):
-    return tuple(min(255, c + amount) for c in color)
-
-
-def get_button_image(label, key, size, color, hovered, selected):
-    def create():
-        base = _lighter(color, 26) if hovered else color
-        border = GOLD if selected else _lighter(base, 60)
-        width, height = size
-
-        def paint(big):
-            rect, radius, edge = big.get_rect(), 13 * SCALE, (3 if selected else 2) * SCALE
-            pygame.draw.rect(big, border, rect, border_radius=radius)
-            inside = rect.inflate(-2 * edge, -2 * edge)
-            pygame.draw.rect(big, _lighter(base, -18 if min(base) > 18 else 0), inside, border_radius=radius - edge)
-            inside.height = inside.height * 11 // 20 # Nửa trên sáng hơn cho nút có khối
-            pygame.draw.rect(big, base, inside, border_top_left_radius=radius - edge, border_top_right_radius=radius - edge)
-
-        image = smooth_image(size, border, paint)
-        key_text = get_text(key, 12, (226, 232, 226))
-        chip = rounded_box((max(24, key_text.get_width() + 14), 22), 6, (0, 0, 0, 110))
-        chip_rect = chip.get_rect(midright=(width - 12, height // 2))
-        image.blit(chip, chip_rect)
-        blit_center(image, key_text, chip_rect.center)
-        # Nút hẹp thì canh chữ vào giữa phần còn trống bên trái ô phím
-        middle = width // 2 if width > 200 else (chip_rect.left + 8) // 2
-        text_size = 24 if height > 50 else 20
-        blit_center(image, get_text(label, text_size, (0, 0, 0)), (middle + 1, height // 2 + 1))
-        blit_center(image, get_text(label, text_size, GOLD if selected else WHITE), (middle, height // 2 - 1))
-        return image
-    return shared_sprite(("button", label, key, size, color, hovered, selected), create)
-
-
 def build_dim(alpha=150):
     dim = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
     dim.fill((6, 12, 8, alpha))
