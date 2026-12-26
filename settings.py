@@ -208,13 +208,13 @@ WAVE_HEAL = 25                  # Máu hồi khi xong một đợt, năng lượ
 # max_enemies: số địch tối đa trên map cùng lúc
 DIFFICULTIES = {
     "Dễ": {"reaction": 700, "aim_error": 12, "shoot_cooldown": 2400, "damage": 0.6, "max_enemies": 5},
-    "Vừa": {"reaction": 300, "aim_error": 5, "shoot_cooldown": 1200, "damage": 1.0, "max_enemies": 7},
-    "Khó": {"reaction": 150, "aim_error": 3, "shoot_cooldown": 900, "damage": 1.3, "max_enemies": 9},
+    "Vừa": {"reaction": 250, "aim_error": 4, "shoot_cooldown": 900, "damage": 1.0, "max_enemies": 7},
+    "Khó": {"reaction": 150, "aim_error": 3, "shoot_cooldown": 750, "damage": 1.3, "max_enemies": 9},
 }
 DEFAULT_DIFFICULTY = "Vừa"
 
 # --- Vật phẩm ---
-ITEM_DROP_CHANCE = 0.15
+ITEM_DROP_CHANCE = 0.12
 ITEM_LIFESPAN = 10000
 ITEM_HP_RESTORE = 50
 ITEM_MP_RESTORE = 50
