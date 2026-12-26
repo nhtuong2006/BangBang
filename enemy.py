@@ -10,6 +10,7 @@ from effects import TrackMark
 class EnemyTank:
     # Lớp con chỉ cần đổi các giá trị này
     SIZE = ENEMY_SIZE
+    SPEED = ENEMY_SPEED
     BODY_IMAGE = 'enemy_body.png'
     TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3) # (dài, rộng) theo SIZE
     STOP_DISTANCE = 0 # Đứng lại để bắn khi cách người chơi dưới mức này
@@ -17,7 +18,7 @@ class EnemyTank:
     def __init__(self, x, y):
         self.x = x
         self.y = y
-        self.speed = ENEMY_SPEED
+        self.speed = self.SPEED
         self.size = self.SIZE
         self.max_hp = ENEMY_MAX_HP
         self.hp = self.max_hp
@@ -162,6 +163,7 @@ class SniperEnemy(EnemyTank):
 
 class KamikazeEnemy(EnemyTank):
     SIZE = KAMIKAZE_SIZE
+    SPEED = KAMIKAZE_SPEED
     BODY_IMAGE = 'kamikaze_body.png'
 
     def load_turret(self):

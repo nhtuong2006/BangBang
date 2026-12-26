@@ -78,6 +78,7 @@ SNIPER_STOP_DISTANCE = 500      # Bắn tỉa dừng lại khi cách người ch
 SNIPER_BULLET_DAMAGE = 20
 
 KAMIKAZE_SIZE = 100
+KAMIKAZE_SPEED = 2.6            # Nhanh hơn người chơi: phải bắn hạ hoặc lướt để né
 KAMIKAZE_DAMAGE = 30
 
 # --- Vật phẩm ---

@@ -152,6 +152,19 @@ class Game:
             game_clock.tick(dt)
             self.update_playing(keys)
 
+    def add_explosion(self, x, y):
+        if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
+            self.explosions.append(Explosion(x, y, self.explosion_frames))
+
+    def damage_player(self, amount):
+        """Mọi sát thương lên người chơi đều đi qua đây để khiên và bất tử luôn có tác dụng."""
+        player = self.player
+        if player.hp <= 0 or player.is_shielded or player.is_invincible:
+            return
+        player.hp = max(0, player.hp - amount)
+        if player.hp == 0:
+            self.add_explosion(player.x, player.y)
+
     def update_explosions(self, dt):
         for explosion in self.explosions[:]:
             explosion.update(dt)
@@ -204,17 +217,11 @@ class Game:
             if isinstance(enemy, KamikazeEnemy):
                 dist_to_player = math.hypot(self.player.x - enemy.x, self.player.y - enemy.y)
                 if dist_to_player < (self.player.size // 2) + (enemy.size // 2):
-                    if not self.player.is_invincible:
-                        self.player.hp -= KAMIKAZE_DAMAGE
-                        if self.player.hp <= 0:
-                            self.player.hp = 0
-                            self.game_state = "GAME_OVER"
-
+                    # Tự nổ: tính là đã hạ nhưng không cộng điểm
+                    self.add_explosion(enemy.x, enemy.y)
+                    self.damage_player(KAMIKAZE_DAMAGE)
                     self.enemies.remove(enemy)
-                    self.score += SCORE_PER_KILL
                     self.enemies_killed += 1
-                    if self.enemies_killed >= TOTAL_ENEMIES:
-                        self.game_state = "VICTORY"
 
         for bullet in self.player_bullets[:]:
             if isinstance(bullet, HomingBullet):
@@ -229,16 +236,13 @@ class Game:
                     enemy.hp -= PLAYER_BULLET_DAMAGE
                     hit_something = True
                     if enemy.hp <= 0:
-                        if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
-                            self.explosions.append(Explosion(enemy.x, enemy.y, self.explosion_frames))
+                        self.add_explosion(enemy.x, enemy.y)
                         if random.random() < ITEM_DROP_CHANCE:
                             item_type = random.choice(["HP", "MP", "STAR"])
                             self.items.append(Item(enemy.x, enemy.y, item_type))
                         self.enemies.remove(enemy)
                         self.score += SCORE_PER_KILL
                         self.enemies_killed += 1
-                        if self.enemies_killed >= TOTAL_ENEMIES:
-                            self.game_state = "VICTORY"
                     break
 
             if not hit_something:
@@ -256,7 +260,7 @@ class Game:
                 self.items.remove(item)
             else:
                 item_rect = pygame.Rect(item.x - item.size//2, item.y - item.size//2, item.size, item.size)
-                if player_rect.colliderect(item_rect):
+                if self.player.hp > 0 and player_rect.colliderect(item_rect):
                     if item.item_type == "HP":
                         self.player.hp = min(self.player.max_hp, self.player.hp + ITEM_HP_RESTORE)
                     elif item.item_type == "MP":
@@ -273,17 +277,10 @@ class Game:
             distance = math.hypot(bullet.x - self.player.x, bullet.y - self.player.y)
             if distance < (self.player.size // 2) + bullet.radius:
                 hit_something = True
-                if not self.player.is_shielded and not self.player.is_invincible:
-                    if isinstance(bullet, SniperBullet):
-                        self.player.hp -= SNIPER_BULLET_DAMAGE
-                    else:
-                        self.player.hp -= ENEMY_BULLET_DAMAGE
-
-                    if self.player.hp <= 0:
-                        self.player.hp = 0
-                        if self.explosion_frames:
-                            self.explosions.append(Explosion(self.player.x, self.player.y, self.explosion_frames))
-                        self.game_state = "GAME_OVER"
+                if isinstance(bullet, SniperBullet):
+                    self.damage_player(SNIPER_BULLET_DAMAGE)
+                else:
+                    self.damage_player(ENEMY_BULLET_DAMAGE)
 
             if not hit_something:
                 bullet_rect = pygame.Rect(bullet.x - bullet.radius, bullet.y - bullet.radius, bullet.radius * 2, bullet.radius * 2)
@@ -294,6 +291,12 @@ class Game:
 
             if hit_something or (bullet.x < 0 or bullet.x > MAP_WIDTH or bullet.y < 0 or bullet.y > MAP_HEIGHT):
                 self.enemy_bullets.remove(bullet)
+
+        # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
+        if self.player.hp <= 0:
+            self.game_state = "GAME_OVER"
+        elif self.enemies_killed >= TOTAL_ENEMIES:
+            self.game_state = "VICTORY"
 
     def draw(self):
         screen = self.screen
