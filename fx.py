@@ -20,6 +20,7 @@ SHAKE_TIME = 260
 MUZZLE_GLOW = (46, (255, 170, 70))
 SPARK_GLOW = (10, (170, 105, 30))
 PUFF_STEP = 6
+EDGE_DEPTH = 120
 
 
 class Particle:
@@ -51,6 +52,8 @@ class Effects:
         self.hit_at = {}        # tank -> lúc vừa trúng đạn
         self.shake_power = 0
         self.shake_started = 0
+        self.hurt_at = None
+        self.hurt_angle = None
 
     # ------------------------------------------------------------------
     # Sự kiện do Game báo
@@ -98,6 +101,11 @@ class Effects:
         if self.time >= self.next_ghost_time:
             self.next_ghost_time = self.time + GHOST_INTERVAL
             self.ghosts.append((tank.x, tank.y, tank.body_sprite, tank.body_angle, self.time))
+
+    def hurt(self, source_angle=None):
+        """Người chơi vừa mất máu, đòn đánh tới từ hướng source_angle (None = không rõ hướng)."""
+        self.hurt_at = self.time
+        self.hurt_angle = source_angle
 
     def add_shake(self, power):
         self.shake_power = max(power, self._shake_left())
@@ -153,6 +161,19 @@ class Effects:
             return (0, 0)
         return (power * math.sin(self.time * 0.083 + 1), power * math.cos(self.time * 0.107))
 
+    def get_edge_alphas(self, low_hp):
+        """Độ đậm của viền đỏ ở bốn cạnh màn hình: (trái, trên, phải, dưới)."""
+        flash = self._left(self.hurt_at, HURT_FLASH_TIME) if self.hurt_at is not None else 0
+        pulse = 85 + 45 * math.sin(2 * math.pi * self.time / 1000) if low_hp else 0
+        alphas = []
+        for side_x, side_y in ((-1, 0), (0, -1), (1, 0), (0, 1)):
+            weight = 0.6
+            if self.hurt_angle is not None:
+                facing = math.cos(self.hurt_angle) * side_x + math.sin(self.hurt_angle) * side_y
+                weight = 0.3 + 0.7 * max(0, facing)
+            alphas.append(int(max(255 * flash * weight, pulse)))
+        return tuple(alphas)
+
     # ------------------------------------------------------------------
     # Vẽ, Renderer gọi theo từng lớp
     # ------------------------------------------------------------------
@@ -173,6 +194,14 @@ class Effects:
             x, y = x - camera_x, y - camera_y
             surface.blit(glow, glow.get_rect(center=(x, y)), special_flags=pygame.BLEND_RGB_ADD)
             sprite.draw(surface, x, y, angle, int(255 * self._left(started, FLASH_TIME) ** 0.5))
+
+    def draw_edges(self, surface, low_hp):
+        """Viền đỏ quanh màn hình khi vừa trúng đạn hoặc sắp hết máu."""
+        for side, alpha in enumerate(self.get_edge_alphas(low_hp)):
+            if alpha > 0:
+                strip = _get_edge(side)
+                strip.set_alpha(alpha)
+                surface.blit(strip, (WIDTH - EDGE_DEPTH if side == 2 else 0, HEIGHT - EDGE_DEPTH if side == 3 else 0))
 
     def draw_particles(self, surface, camera_x, camera_y):
         view = surface.get_rect().inflate(120, 120)
@@ -208,8 +237,23 @@ def prepare():
     shared_sprite("muzzle flash", _build_muzzle_flash)
     make_glow(*MUZZLE_GLOW)
     make_glow(*SPARK_GLOW)
+    for side in range(4):
+        _get_edge(side)
     for size in range(PUFF_STEP, 174, PUFF_STEP):
         _get_puff(size)
+
+
+def _get_edge(side):
+    """Dải đỏ đậm ở mép và tan dần vào trong. side: 0 trái, 1 trên, 2 phải, 3 dưới."""
+    def create():
+        upright = side % 2 == 0
+        strip = pygame.Surface((EDGE_DEPTH, HEIGHT) if upright else (WIDTH, EDGE_DEPTH), pygame.SRCALPHA)
+        for i in range(EDGE_DEPTH):
+            color = (225, 18, 24, int(205 * (1 - i / EDGE_DEPTH) ** 2))
+            at = i if side < 2 else EDGE_DEPTH - 1 - i
+            strip.fill(color, (at, 0, 1, HEIGHT) if upright else (0, at, WIDTH, 1))
+        return strip
+    return shared_sprite(("edge", side), create)
 
 
 def _get_puff(size):

@@ -46,6 +46,8 @@ PLAYER_RING_RADIUS = 53         # Vòng sáng mảnh dưới xe người chơi
 SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
 SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
 SHAKE_DAMAGE = 4
+HURT_FLASH_TIME = 450           # Viền màn hình chớp đỏ khi trúng đạn
+LOW_HP_RATIO = 0.3              # Dưới mức này viền đỏ nhịp nhẹ và thanh máu nhấp nháy
 
 HUD_FADED_ALPHA = 102           # Khung HUD còn 40% khi có xe ở dưới
 HUD_FADE_SPEED = 20

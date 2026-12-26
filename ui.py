@@ -6,12 +6,14 @@ import math
 import pygame
 from settings import *
 from assets import shared_sprite
+from game_clock import game_clock
 
 SCALE = 4
 PANEL_COLOR = (16, 22, 20, 205)
 PANEL_BORDER = (150, 170, 150, 150)
 BAR_BACK = (22, 24, 24, 230)
 HP_COLOR = (72, 208, 98)
+LOW_HP_COLOR = (255, 236, 230)
 ENEMY_HP_COLOR = (232, 78, 68)
 MP_COLOR = (62, 156, 255)
 GOLD = (255, 216, 92)
@@ -28,6 +30,18 @@ def get_font(size, bold=True):
 
 def get_text(text, size, color, bold=True):
     return shared_sprite(("text", text, size, color, bold), lambda: get_font(size, bold).render(text, True, color))
+
+
+def get_outlined_text(text, size, color, outline=(12, 18, 14)):
+    """Chữ có viền tối, đọc được trên mọi nền."""
+    def create():
+        letters, dark = get_text(text, size, color), get_text(text, size, outline)
+        image = pygame.Surface((letters.get_width() + 4, letters.get_height() + 4), pygame.SRCALPHA)
+        for offset in ((0, 2), (4, 2), (2, 0), (2, 4), (1, 1), (3, 1), (1, 3), (3, 3)):
+            image.blit(dark, offset)
+        image.blit(letters, (2, 2))
+        return image
+    return shared_sprite(("outlined text", text, size, color), create)
 
 
 def blit_center(surface, image, center):
@@ -56,6 +70,13 @@ def rounded_box(size, radius, color, border=None, border_width=2):
 
     key = ("box", size, radius, color, border, border_width)
     return shared_sprite(key, lambda: smooth_image(size, border or color, paint))
+
+
+def get_hp_color(player):
+    """Màu thanh máu của người chơi: sắp hết máu thì nháy giữa xanh và trắng."""
+    if player.hp < player.max_hp * LOW_HP_RATIO and game_clock.get_ticks() // 250 % 2:
+        return LOW_HP_COLOR
+    return HP_COLOR
 
 
 def draw_bar(surface, center_x, top, width, ratio, color):

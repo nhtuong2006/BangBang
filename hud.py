@@ -1,4 +1,4 @@
-"""HUD trong trận: ô điểm, thanh kỹ năng. Khung nào che mất xe thì tự mờ đi."""
+"""HUD trong trận: ô điểm, thanh kỹ năng, bảng máu. Khung nào che mất xe thì tự mờ đi."""
 import math
 from dataclasses import dataclass
 import pygame
@@ -8,13 +8,17 @@ from base_tank import visible_tanks
 from command import DASH, HOMING, SHIELD, SPREAD
 from game_clock import game_clock
 from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, WARNING_COLOR,
-                blit_center, get_icon, get_text, rounded_box)
+                blit_center, get_hp_color, get_icon, get_outlined_text, get_text, rounded_box)
 
 HUD_MARGIN = 12
 LAYER_MARGIN = 14               # Chừa chỗ cho huy hiệu nhô ra khỏi khung
 SLOT_SIZE = 72
 SLOT_GAP = 10
 SLOT_TEXT_SIZE = 12
+VITALS_RECT = pygame.Rect(HUD_MARGIN, HEIGHT - HUD_MARGIN - 76, 236, 76)
+VITALS_BAR = (176, 20)
+TRAIL_DELAY = 350               # Phần máu vừa mất đứng yên bấy lâu rồi mới tụt
+TRAIL_SPEED = 45                # Máu mỗi giây
 
 
 @dataclass(frozen=True)
@@ -54,6 +58,25 @@ class Hud:
     def clear(self):
         self._warning = None        # (tên kỹ năng, lúc bấm) khi bấm mà không đủ năng lượng
         self._alphas = {}           # Độ rõ hiện tại của từng khung
+        self._trail = None          # Mức máu mà vệt trắng đang tụt tới
+        self._last_hp = None
+        self._hold_until = 0
+        self._updated_at = 0
+
+    def update(self, player):
+        """Cho vệt trắng của phần máu vừa mất tụt dần theo đồng hồ của ván đấu."""
+        now = game_clock.get_ticks()
+        if self._last_hp is not None and player.hp < self._last_hp:
+            self._hold_until = now + TRAIL_DELAY
+        elif self._trail is not None and now > self._hold_until:
+            self._trail -= TRAIL_SPEED * (now - self._updated_at) / 1000
+        self._trail = max(player.hp, player.max_hp if self._trail is None else self._trail)
+        if self._last_hp is not None and player.hp > self._last_hp:
+            self._trail = player.hp
+        self._last_hp, self._updated_at = player.hp, now
+
+    def get_trail(self, player):
+        return player.hp if self._trail is None else max(player.hp, self._trail)
 
     def check_energy(self, player, skills):
         """Gọi trước khi xe thực hiện lệnh: ghi nhận kỹ năng không dùng được chỉ vì thiếu năng lượng."""
@@ -77,6 +100,7 @@ class Hud:
             get_counter("enemies", "right", "Địch còn", TOTAL_ENEMIES - game.enemies_killed, (255, 142, 128)),
         ]
         if game.player.hp > 0:
+            panels.append(("vitals", VITALS_RECT, lambda surface, rect: self.draw_vitals(surface, rect, game.player)))
             panels.append(("skills", SKILLS_RECT, lambda surface, rect: self.draw_skills(surface, rect, game.player)))
         return panels
 
@@ -107,6 +131,24 @@ class Hud:
         paint(layer, rect.move(-area.x, -area.y))
         layer.set_alpha(alpha)
         screen.blit(layer, area)
+
+    def draw_vitals(self, surface, rect, player):
+        """Bảng máu và năng lượng lớn có số."""
+        surface.blit(rounded_box(rect.size, 13, PANEL_COLOR, PANEL_BORDER, 1), rect)
+        hp_color = get_hp_color(player)
+        rows = [("cross", hp_color, player.hp, player.max_hp, self.get_trail(player)),
+                ("bolt", MP_COLOR, player.mp, player.max_mp, 0)]
+        width, height = VITALS_BAR
+        for i, (icon, color, value, maximum, trail) in enumerate(rows):
+            bar = pygame.Rect(rect.x + 46, rect.y + 13 + i * 30, width, height)
+            blit_center(surface, get_icon(icon, 20, color), (rect.x + 26, bar.centery))
+            surface.blit(rounded_box(bar.size, 7, (6, 10, 8, 230)), bar)
+            for amount, fill in ((trail, WHITE), (value, color)):
+                filled = round((width - 4) * min(1, amount / maximum))
+                if filled > 0:
+                    surface.blit(rounded_box((filled, height - 4), 5, fill), (bar.x + 2, bar.y + 2))
+            text = f"{math.ceil(value) if i == 0 else int(value)}/{maximum}"
+            blit_center(surface, get_outlined_text(text, 14, WHITE), bar.center)
 
     def draw_skills(self, surface, area, player):
         warning = self.get_warning()

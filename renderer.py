@@ -109,6 +109,7 @@ class Renderer:
 
         # 4. Không khí chung và thanh máu
         screen.blit(shared_sprite("vignette", build_vignette), (0, 0))
+        fx.draw_edges(screen, 0 < player.hp < player.max_hp * LOW_HP_RATIO)
         for tank in tanks:
             tank.draw_bars(screen, camera_x, camera_y)
 

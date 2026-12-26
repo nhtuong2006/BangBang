@@ -207,14 +207,18 @@ class Game:
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
             self.explosions.append(Explosion(x, y, self.explosion_frames))
 
-    def damage_player(self, amount):
-        """Mọi sát thương lên người chơi đều đi qua đây để khiên và bất tử luôn có tác dụng."""
+    def damage_player(self, amount, source_angle=None):
+        """Mọi sát thương lên người chơi đều đi qua đây để khiên và bất tử luôn có tác dụng.
+
+        source_angle: hướng từ xe tới nơi gây sát thương, chỉ để vẽ viền đỏ đúng phía.
+        """
         player = self.player
         if player.hp <= 0 or player.is_shielded or player.is_invincible:
             return
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
         self.fx.add_shake(SHAKE_DAMAGE)
+        self.fx.hurt(source_angle)
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
 
@@ -285,7 +289,7 @@ class Game:
                 if dist_to_player < (self.player.size // 2) + (enemy.size // 2):
                     # Tự nổ: tính là đã hạ nhưng không cộng điểm
                     self.add_explosion(enemy.x, enemy.y)
-                    self.damage_player(KAMIKAZE_DAMAGE)
+                    self.damage_player(KAMIKAZE_DAMAGE, math.atan2(enemy.y - self.player.y, enemy.x - self.player.x))
                     self.enemies.remove(enemy)
                     self.enemies_killed += 1
 
@@ -344,16 +348,16 @@ class Game:
             distance = math.hypot(bullet.x - self.player.x, bullet.y - self.player.y)
             if distance < (self.player.size // 2) + bullet.radius:
                 hit_something = True
-                if isinstance(bullet, SniperBullet):
-                    self.damage_player(SNIPER_BULLET_DAMAGE)
-                else:
-                    self.damage_player(ENEMY_BULLET_DAMAGE)
+                damage = SNIPER_BULLET_DAMAGE if isinstance(bullet, SniperBullet) else ENEMY_BULLET_DAMAGE
+                self.damage_player(damage, math.atan2(-bullet.dy, -bullet.dx))
 
             if hit_something:
                 self.enemy_bullets.remove(bullet)
             elif bullet.is_blocked(self.walls):
                 self.fx.wall_hit(bullet, self.walls)
                 self.enemy_bullets.remove(bullet)
+
+        self.hud.update(self.player)
 
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
         if self.player.hp <= 0:
