@@ -252,7 +252,7 @@ def build_background(walls):
     fx.shot(shooter, Bullet(*shooter.get_muzzle([]), shooter.angle_rad))
     flying = [HomingBullet(muzzle[0] + math.cos(player.angle_rad) * 110, muzzle[1] + math.sin(player.angle_rad) * 110, player.angle_rad)]
     scene = SimpleNamespace(
-        fx=fx, player=player, enemies=enemies, walls=walls, tracks=[], items=[], explosions=[],
+        fx=fx, player=player, enemies=enemies, walls=walls, tracks=[], items=[], gadgets=[], explosions=[],
         bushes=[Bush(left + 740, top + 432, 256, 256, 'bush1.png'), Bush(left - 30, top + 380, 230, 230, 'bush2.png'),
                 Bush(left + 560, top - 60, 230, 230, 'bush3.png')],
         player_bullets=flying, enemy_bullets=[], get_camera=lambda: (left, top),

@@ -39,6 +39,8 @@ class BaseTank:
         self.is_hidden = False
         self.reveal_timer = 0
         self.last_command = Command()
+        self.slow = 1                   # Hệ số tốc độ khi đang dính bẫy, Game đặt lại mỗi khung hình
+        self.knock = (0, 0)             # Quãng đường còn bị đẩy lùi
         self.recoil = 0                 # Các giá trị chỉ để vẽ, Renderer đặt trước mỗi khung hình
         self.hit_flash = 0
         self.appear = 1                 # Đã hiện rõ bao nhiêu, từ 0 tới 1
@@ -79,11 +81,22 @@ class BaseTank:
         if dx == 0 and dy == 0:
             return
 
-        self.push(dx * self.speed, dy * self.speed, walls)
+        self.push(dx * self.speed * self.slow, dy * self.speed * self.slow, walls)
 
         move_angle_deg = math.degrees(math.atan2(dy, dx))
         self.body_angle = turn_towards(self.body_angle, move_angle_deg, BODY_TURN_SPEED)
         self.leave_track(move_angle_deg, tracks_list)
+
+    def knock_back(self, angle, distance):
+        self.knock = (math.cos(angle) * distance, math.sin(angle) * distance)
+
+    def slide(self, walls):
+        """Trượt đi phần lực đẩy lùi còn lại, nhanh lúc đầu rồi chậm dần."""
+        dx, dy = self.knock
+        if (dx, dy) == (0, 0):
+            return
+        self.push(dx * 0.2, dy * 0.2, walls)
+        self.knock = (dx * 0.8, dy * 0.8) if math.hypot(dx, dy) > 3 else (0, 0)
 
     def push(self, dx, dy, walls):
         """Dời xe đi (dx, dy), không đi xuyên tường hay ra khỏi map. Từng trục một để trượt dọc tường."""

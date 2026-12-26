@@ -77,7 +77,7 @@ class Sprite:
         self.image = image
         self.rotate = rotate
         width, height = image.get_size()
-        pivot = pivot or (width / 2, height / 2)
+        pivot = self.pivot = pivot or (width / 2, height / 2)
         # Từ trục tới tâm ảnh, tính theo ảnh chưa xoay
         self.to_center = (width / 2 - pivot[0], height / 2 - pivot[1])
         self._rotated = {}

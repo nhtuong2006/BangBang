@@ -206,6 +206,109 @@ RETREAT_RANGE = 200             # Chỉ rút tới chỗ khuất trong quãng đ
 PATH_INTERVAL = 500             # Mỗi bot tính lại đường không dày hơn mức này
 STUCK_TIME = 1000               # Muốn đi mà đứng yên quá mức này thì tìm lối khác
 
+# --- Kỹ năng của các tank mới (năng lượng và hồi chiêu nằm trong TANKS bên dưới) ---
+RAM_DISTANCE = 150              # Húc: lao về phía con trỏ
+RAM_DURATION = 400
+RAM_DAMAGE = 30
+RAM_REACH = 18                  # Trúng địch khi còn cách chừng này, để hạ Kamikaze trước khi nó chạm vào xe
+RAM_KNOCKBACK = 120
+ARMOR_DURATION = 4000
+ARMOR_DAMAGE_FACTOR = 0.4       # Chỉ nhận chừng này sát thương khi bật giáp
+BLAST_DAMAGE = 30
+BLAST_RADIUS = 110              # Tính tới mép thân địch
+REPAIR_AMOUNT = 20
+REPAIR_DURATION = 4000
+STEALTH_DURATION = 3000
+STEALTH_ALPHA = 95
+RAPID_DURATION = 4000
+RAPID_COOLDOWN_FACTOR = 0.5
+MINE_DAMAGE = 45
+MINE_RADIUS = 90
+MINE_TRIGGER = 22               # Địch tới gần hơn mức này (tính từ mép thân) thì nổ
+MINE_ARM_TIME = 500
+MINE_LIFESPAN = 20000
+MAX_MINES = 3                   # Thả thêm thì quả cũ nhất biến mất
+LEAP_DISTANCE = 140             # Bật lùi: ngược hướng con trỏ
+LEAP_DURATION = 220
+TRAP_RADIUS = 130
+TRAP_SLOW = 0.5                 # Địch trong bẫy chậm đi chừng này
+BOSS_MAX_SLOW = 0.3
+TRAP_LIFESPAN = 7000
+PIERCE_DAMAGE = 35
+PIERCE_BULLET_SPEED = 13
+CHARGE_TIME = 1000              # Giữ chừng này thì đầy
+CHARGE_DAMAGE = (20, 70)        # (vừa bấm đã thả, giữ đầy)
+CHARGE_BULLET_SPEED = 14
+CHARGE_SPEED_FACTOR = 0.8       # Đi chậm lại trong lúc tích lực
+
+# --- Các tank của người chơi. Thêm tank mới: thêm một mục, HUD và menu tự đọc theo ---
+# cooldown: mili giây giữa hai phát; body: ảnh thân, tô lại theo ramp (tối -> sáng) và phóng theo zoom;
+# mount: lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với size; plates: vẽ thêm giáp và mũi húc.
+# Mỗi kỹ năng: slot là phím (SPACE, E, Q, RMB = chuột phải), skill là tên kỹ năng viết trong tank.py
+DEFAULT_TANK = "balanced"
+TANKS = {
+    "balanced": {
+        "name": "Cân Bằng", "description": "Dễ làm quen, chỗ nào cũng xoay xở được.",
+        "hp": PLAYER_MAX_HP, "speed": PLAYER_SPEED, "damage": PLAYER_BULLET_DAMAGE, "cooldown": NORMAL_SHOOT_COOLDOWN, "bullet_speed": BULLET_SPEED,
+        "body": "player_body.png", "ramp": None, "zoom": 1.0, "mount": WIDE_BODY_MOUNT, "plates": False, "shot_sound": "shot_player",
+        "skills": (
+            {"slot": "SPACE", "skill": "dash", "label": "LƯỚT", "icon": "dash", "color": (255, 222, 84), "cost": DASH_COST, "cooldown": DASH_COOLDOWN,
+             "text": "Tăng tốc trong chốc lát để né đạn."},
+            {"slot": "E", "skill": "shield", "label": "KHIÊN", "icon": "shield", "color": (124, 212, 255), "cost": SHIELD_COST, "cooldown": SHIELD_COOLDOWN,
+             "text": "Chặn mọi sát thương trong 2 giây."},
+            {"slot": "Q", "skill": "spread", "label": "CHÙM", "icon": "spread", "color": (255, 164, 66), "cost": SPREAD_COST, "cooldown": SPREAD_COOLDOWN,
+             "text": "Bắn 3 viên cùng lúc theo hình quạt."},
+            {"slot": "RMB", "skill": "homing", "label": "ĐUỔI", "icon": "homing", "color": (255, 118, 206), "cost": HOMING_COST, "cooldown": HOMING_COOLDOWN,
+             "text": "Viên đạn tự bẻ lái theo địch gần nhất."},
+        ),
+    },
+    "heavy": {
+        "name": "Thiết Giáp", "description": "Chậm mà lì. Lao thẳng vào giữa đám địch.",
+        "hp": 140, "speed": 1.5, "damage": 22, "cooldown": 500, "bullet_speed": BULLET_SPEED,
+        "body": "player_body.png", "ramp": ((30, 34, 40), (104, 114, 126), (188, 198, 206), (250, 252, 255)), "zoom": 1.06, "mount": WIDE_BODY_MOUNT, "plates": True, "shot_sound": "shot_heavy",
+        "skills": (
+            {"slot": "SPACE", "skill": "ram", "label": "HÚC", "icon": "ram", "color": (255, 200, 96), "cost": 25, "cooldown": 4000,
+             "text": "Lao về phía con trỏ, gây sát thương và đẩy lùi địch."},
+            {"slot": "E", "skill": "armor", "label": "GIÁP", "icon": "armor", "color": (200, 214, 226), "cost": 35, "cooldown": 9000,
+             "text": f"Giảm {1 - ARMOR_DAMAGE_FACTOR:.0%} sát thương nhận vào trong {ARMOR_DURATION // 1000} giây."},
+            {"slot": "Q", "skill": "blast", "label": "ĐẠN NỔ", "icon": "blast", "color": (255, 128, 64), "cost": 30, "cooldown": 3000,
+             "text": "Viên đạn nổ lan, trúng cả đám địch đứng gần nhau."},
+            {"slot": "RMB", "skill": "repair", "label": "SỬA", "icon": "repair", "color": (112, 226, 130), "cost": 40, "cooldown": 20000,
+             "text": f"Hồi dần {REPAIR_AMOUNT} máu trong {REPAIR_DURATION // 1000} giây."},
+        ),
+    },
+    "scout": {
+        "name": "Tốc Chiến", "description": "Nhanh và bắn liên tục, nhưng rất mỏng.",
+        "hp": 80, "speed": 2.6, "damage": 9, "cooldown": 170, "bullet_speed": BULLET_SPEED,
+        "body": "kamikaze_body.png", "ramp": ((44, 16, 4), (184, 82, 12), (252, 164, 52), (255, 242, 208)), "zoom": 1.3, "mount": 24 / SPRITE_SIZE * 1.3, "plates": False, "shot_sound": "shot_light",
+        "skills": (
+            {"slot": "SPACE", "skill": "dash2", "label": "LƯỚT x2", "icon": "dash2", "color": (255, 222, 84), "cost": 15, "cooldown": 2200, "charges": 2,
+             "text": "Trữ được 2 lần lướt, bấm liền nhau để lướt tiếp."},
+            {"slot": "E", "skill": "stealth", "label": "ẨN THÂN", "icon": "stealth", "color": (170, 196, 255), "cost": 35, "cooldown": 9000,
+             "text": f"Địch mất dấu bạn trong {STEALTH_DURATION // 1000} giây. Bắn là lộ ngay."},
+            {"slot": "Q", "skill": "rapid", "label": "BẮN DỒN", "icon": "rapid", "color": (255, 150, 70), "cost": 35, "cooldown": 9000,
+             "text": f"Tốc độ bắn gấp đôi trong {RAPID_DURATION // 1000} giây."},
+            {"slot": "RMB", "skill": "mine", "label": "MÌN", "icon": "mine", "color": (255, 104, 92), "cost": 25, "cooldown": 3000,
+             "text": f"Thả mìn dưới xe, địch tới gần thì nổ. Tối đa {MAX_MINES} quả."},
+        ),
+    },
+    "marksman": {
+        "name": "Xạ Thủ", "description": "Đạn nhanh và đau, đánh tốt nhất từ xa.",
+        "hp": 100, "speed": 2.0, "damage": 20, "cooldown": 380, "bullet_speed": 11,
+        "body": "enemy_body.png", "ramp": ((26, 12, 44), (98, 50, 158), (180, 128, 238), (246, 236, 255)), "zoom": 1.32, "mount": ENEMY_BODY_MOUNT * 1.32, "plates": False, "shot_sound": "shot_marksman",
+        "skills": (
+            {"slot": "SPACE", "skill": "leap", "label": "BẬT LÙI", "icon": "leap", "color": (255, 222, 84), "cost": 15, "cooldown": 2500,
+             "text": "Nhảy ngược hướng con trỏ để giữ khoảng cách."},
+            {"slot": "E", "skill": "trap", "label": "BẪY", "icon": "trap", "color": (120, 226, 214), "cost": 25, "cooldown": 7000,
+             "text": "Đặt vùng làm địch chậm đi một nửa (boss chậm 30%)."},
+            {"slot": "Q", "skill": "pierce", "label": "XUYÊN", "icon": "pierce", "color": (196, 150, 255), "cost": 30, "cooldown": 3000,
+             "text": "Viên đạn xuyên qua mọi địch trên đường bay."},
+            {"slot": "RMB", "skill": "charge", "label": "TÍCH LỰC", "icon": "charge", "color": (255, 236, 150), "cost": 25, "cooldown": 4000,
+             "text": "Giữ tới 1 giây rồi thả: càng lâu càng đau."},
+        ),
+    },
+}
+
 # --- Các đợt địch: loại -> số lượng. Thứ tự ra trong một đợt là ngẫu nhiên ---
 WAVES = (
     {"tank": 6},

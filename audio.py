@@ -11,7 +11,7 @@ import os
 import random
 from dataclasses import dataclass
 import pygame
-from bullet import HomingBullet
+from bullet import BlastBullet, ChargeBullet, HomingBullet, PierceBullet
 from game_clock import game_clock
 from settings import *
 
@@ -34,11 +34,19 @@ KINDS = {
     "hurt": Kind(EFFECT, 2, 60), "explosion": Kind(EFFECT, 4, 40), "boss_explosion": Kind(EFFECT, 1), "dash": Kind(EFFECT, 1),
     "shield_on": Kind(EFFECT, 1), "shield_block": Kind(EFFECT, 3, 40), "pickup_hp": Kind(EFFECT, 1), "pickup_mp": Kind(EFFECT, 1),
     "pickup_star": Kind(EFFECT, 1), "no_energy": Kind(EFFECT, 1, 300),
+    "shot_heavy": Kind(EFFECT, 3), "shot_light": Kind(EFFECT, 4), "shot_marksman": Kind(EFFECT, 3), "shot_blast": Kind(EFFECT, 2),
+    "shot_pierce": Kind(EFFECT, 2), "shot_charge": Kind(EFFECT, 2), "ram": Kind(EFFECT, 1), "ram_hit": Kind(EFFECT, 2, 60), "armor_on": Kind(EFFECT, 1),
+    "repair": Kind(EFFECT, 1), "stealth": Kind(EFFECT, 1), "rapid": Kind(EFFECT, 1), "mine_place": Kind(EFFECT, 1), "leap": Kind(EFFECT, 1),
+    "trap": Kind(EFFECT, 1), "charge": Kind(EFFECT, 1),
     "sniper_aim": Kind(ALERT, 2), "kamikaze_beep": Kind(ALERT, 1), "heartbeat": Kind(ALERT, 1), "boss_appear": Kind(ALERT, 1), "boss_charge": Kind(ALERT, 1),
     "ui_hover": Kind(UI, 1, 40), "ui_click": Kind(UI, 1), "count_tick": Kind(UI, 1), "count_go": Kind(UI, 1), "wave_clear": Kind(UI, 1),
     "victory": Kind(UI, 1), "defeat": Kind(UI, 1),
 }
 TRACKS = ("music_menu", "music_battle", "music_boss")
+# Kỹ năng bắn ra đạn thì tiếng nằm ở viên đạn, xem player_shot()
+SKILL_SOUNDS = {"dash": "dash", "dash2": "dash", "shield": "shield_on", "ram": "ram", "armor": "armor_on", "repair": "repair", "stealth": "stealth",
+                "rapid": "rapid", "mine": "mine_place", "leap": "leap", "trap": "trap", "charge": "charge"}
+BULLET_SOUNDS = {HomingBullet: "shot_homing", BlastBullet: "shot_blast", PierceBullet: "shot_pierce", ChargeBullet: "shot_charge"}
 SHOTS = {"tank": "shot_tank", "sniper": "shot_sniper", "boss": "shot_boss"}
 CHARGES = {"sniper": "sniper_aim", "boss": "boss_charge"}
 
@@ -273,16 +281,23 @@ class Audio:
     # ------------------------------------------------------------------
     # Sự kiện do Game báo
     # ------------------------------------------------------------------
-    def player_shot(self, bullets):
+    def player_shot(self, bullets, normal_sound="shot_player"):
         """bullets: mọi viên người chơi vừa bắn trong một khung hình, có thể gồm nhiều kỹ năng."""
-        homing = sum(isinstance(bullet, HomingBullet) for bullet in bullets)
-        normal = len(bullets) - homing
-        if homing:
-            self.play("shot_homing")
+        special = [BULLET_SOUNDS[type(bullet)] for bullet in bullets if type(bullet) in BULLET_SOUNDS]
+        for name in special:
+            self.play(name)
+        normal = len(bullets) - len(special)
         if normal >= 3:
             self.play("shot_spread")
         elif normal:
-            self.play("shot_player")
+            self.play(normal_sound)
+
+    def skill_used(self, skill):
+        if skill in SKILL_SOUNDS:
+            self.play(SKILL_SOUNDS[skill])
+
+    def ram_hit(self, enemy, player):
+        self.play("ram_hit", locate_tank(enemy, player))
 
     def enemy_shot(self, enemy, player):
         self.play(SHOTS[enemy.KIND], locate_tank(enemy, player))
@@ -302,12 +317,6 @@ class Audio:
 
     def blocked(self):
         self.play("shield_block")
-
-    def dash(self):
-        self.play("dash")
-
-    def shield(self):
-        self.play("shield_on")
 
     def pickup(self, item_type):
         self.play("pickup_" + item_type.lower())

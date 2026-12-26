@@ -8,7 +8,7 @@ from game_clock import game_clock
 from tank import Tank
 from enemy import EnemyTank, SniperEnemy, KamikazeEnemy, BossEnemy
 from wall import Wall, arrange_bricks
-from bullet import HomingBullet
+from bullet import BlastBullet, HomingBullet, PierceBullet
 from item import Item
 from bush import Bush
 from effects import Explosion
@@ -22,6 +22,7 @@ from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
 from hud import Hud
+from tanks import TANK_TYPES
 from menu import Menu
 from ui import GOLD, HP_COLOR
 
@@ -35,6 +36,7 @@ ENEMY_KINDS = {enemy_class.KIND: enemy_class for enemy_class in ENEMY_TYPES + [B
 
 PICKUP_TEXTS = {"HP": f"+{ITEM_HP_RESTORE} máu", "MP": f"+{ITEM_MP_RESTORE} năng lượng", "STAR": "Bất tử"}
 
+MAP_AREA = pygame.Rect(0, 0, MAP_WIDTH, MAP_HEIGHT)
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
 
@@ -82,6 +84,7 @@ class Game:
         self.menu = Menu(self)
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
+        self.tank = DEFAULT_TANK    # Loại tank người chơi đang chọn, xem TANKS trong settings.py
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
         self.explosion_frames = [load_image(f'explosion{i}.png', (EXPLOSION_SIZE, EXPLOSION_SIZE)) for i in range(1, 9)]
@@ -106,7 +109,8 @@ class Game:
         self.enemies_spawned = 0
         self.enemies_killed = 0
         self.damage_taken = Counter() # Loại địch -> lượng máu người chơi đã mất vì nó
-        self.player = Tank(1000, 1000)
+        self.player = Tank(1000, 1000, self.tank)
+        self.gadgets = []           # Mìn và bẫy đang nằm trên đất
         self.player_bullets = []
         self.enemy_bullets = []
         self.enemies = []
@@ -294,7 +298,7 @@ class Game:
         if player.is_shielded or player.is_invincible:
             self.audio.blocked()
             return
-        amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] + 0.5)
+        amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] * player.get_damage_factor() + 0.5)
         self.damage_taken[source] += min(player.hp, amount)
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
@@ -304,6 +308,69 @@ class Game:
         self.fx.damage_number(player, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
+
+    def damage_enemy(self, enemy, amount, bullet=None):
+        """Mọi sát thương của người chơi lên địch đều đi qua đây. bullet: viên đạn gây ra, để địch biết bị bắn từ đâu."""
+        now = game_clock.get_ticks()
+        enemy.hp -= amount
+        if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
+            self.fx.damage_number(enemy, str(amount), WHITE)
+        self.fx.tank_hit(enemy)
+        self.audio.enemy_hit(enemy, self.player)
+        if enemy.controller and bullet:
+            enemy.controller.on_hit(bullet, now)
+        if enemy.hp <= 0:
+            if isinstance(enemy, BossEnemy):
+                self.start_finale(enemy, now)
+            else:
+                self.add_explosion(enemy.x, enemy.y)
+            if self.rng.random() < ITEM_DROP_CHANCE:
+                item_type = self.rng.choice(["HP", "MP", "STAR"])
+                self.items.append(Item(enemy.x, enemy.y, item_type))
+            self.enemies.remove(enemy)
+            self.score += enemy.SCORE
+            self.fx.popup(enemy.x, enemy.y, f"+{enemy.SCORE}", GOLD, 26)
+            self.count_kill()
+
+    def blast(self, x, y, radius, damage, bullet=None):
+        """Nổ lan: mọi địch có mép thân nằm trong bán kính đều dính, mỗi địch một lần."""
+        self.add_explosion(x, y)
+        self.fx.ring(x, y, radius, (255, 176, 92))
+        for enemy in self.enemies[:]:
+            if math.dist((x, y), (enemy.x, enemy.y)) - enemy.size / 2 < radius:
+                self.damage_enemy(enemy, damage, bullet)
+
+    def update_ram(self):
+        """Đang húc thì mỗi địch trên đường dính một lần và văng ra. Boss mất máu nhưng không nhúc nhích."""
+        player = self.player
+        for enemy in self.enemies[:]:
+            if enemy in player.ram_hits or math.dist((player.x, player.y), (enemy.x, enemy.y)) > (player.size + enemy.size) / 2 + RAM_REACH:
+                continue
+            player.ram_hits.add(enemy)
+            self.audio.ram_hit(enemy, player)
+            self.fx.add_shake(SHAKE_EXPLOSION)
+            enemy.knock_back(math.atan2(enemy.y - player.y, enemy.x - player.x), RAM_KNOCKBACK)
+            self.damage_enemy(enemy, RAM_DAMAGE)
+
+    def add_gadgets(self, placed):
+        """Đưa mìn, bẫy vừa đặt vào trận. Quá số mìn cho phép thì bỏ quả cũ nhất."""
+        self.gadgets.extend(placed)
+        mines = [gadget for gadget in self.gadgets if gadget.KIND == "mine"]
+        for mine in mines[:-MAX_MINES]:
+            self.gadgets.remove(mine)
+
+    def update_gadgets(self):
+        for gadget in self.gadgets[:]:
+            if gadget.is_expired():
+                self.gadgets.remove(gadget)
+            elif gadget.KIND == "mine" and gadget.is_triggered(self.enemies):
+                self.gadgets.remove(gadget)
+                self.blast(gadget.x, gadget.y, MINE_RADIUS, MINE_DAMAGE)
+
+    def get_slow(self, enemy):
+        """Hệ số tốc độ của một địch: 1 là bình thường, nhỏ hơn khi đứng trong bẫy."""
+        trapped = any(gadget.KIND == "trap" and gadget.holds(enemy) for gadget in self.gadgets)
+        return 1 - min(TRAP_SLOW, enemy.MAX_SLOW) if trapped else 1
 
     def count_kill(self):
         self.enemies_killed += 1
@@ -321,18 +388,21 @@ class Game:
         if self.hud.get_warning() != was_warned:
             if self.hud.get_warning(): # Giữ phím thì chỉ kêu một lần
                 self.audio.no_energy()
-        was_dashing, was_shielded = self.player.is_dashing, self.player.is_shielded
         new_bullets = self.player.update(command, self.walls, self.tracks)
-        if self.player.is_dashing and not was_dashing:
-            self.audio.dash()
-        if self.player.is_shielded and not was_shielded:
-            self.audio.shield()
+        for skill in self.player.used:
+            self.audio.skill_used(skill)
+            self.fx.skill_used(self.player, skill)
+        self.add_gadgets(self.player.take_placed())
         self.player_bullets.extend(new_bullets)
         if new_bullets: # Bắn chùm cũng chỉ chớp lửa một lần
             self.fx.shot(self.player, new_bullets[0])
-            self.audio.player_shot(new_bullets)
-        if self.player.is_dashing:
+            self.audio.player_shot(new_bullets, self.player.kind.shot_sound)
+        if self.player.is_dashing or self.player.forced_move:
             self.fx.dash_trail(self.player)
+        if self.player.is_ramming():
+            self.update_ram()
+        self.fx.skill_aura(self.player)
+        self.update_gadgets()
 
         for track in self.tracks[:]:
             track.update()
@@ -376,8 +446,10 @@ class Game:
                 difficulty = DIFFICULTIES[self.difficulty]
                 enemy.controller = BotBrain(enemy, self.rng, difficulty)
                 enemy.shoot_delay = difficulty["shoot_cooldown"]
+            enemy.slow = self.get_slow(enemy)
             enemy_command = enemy.controller.think(world)
             new_bullets = enemy.update(enemy_command, self.walls, self.tracks)
+            enemy.slide(self.walls)
             self.enemy_bullets.extend(new_bullets)
             if new_bullets:
                 self.fx.shot(enemy, new_bullets[0])
@@ -406,26 +478,16 @@ class Game:
             for enemy in self.enemies[:]:
                 distance = math.hypot(bullet.x - enemy.x, bullet.y - enemy.y)
                 if distance < (enemy.size // 2) + bullet.radius:
-                    enemy.hp -= PLAYER_BULLET_DAMAGE
-                    if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
-                        self.fx.damage_number(enemy, str(PLAYER_BULLET_DAMAGE), WHITE)
-                    self.fx.tank_hit(enemy)
-                    self.audio.enemy_hit(enemy, self.player)
+                    if isinstance(bullet, PierceBullet):
+                        if enemy not in bullet.already_hit:
+                            bullet.already_hit.add(enemy)
+                            self.damage_enemy(enemy, bullet.damage, bullet)
+                        continue # Bay xuyên qua, có thể trúng tiếp địch khác
                     hit_something = True
-                    if enemy.controller:
-                        enemy.controller.on_hit(bullet, current_time)
-                    if enemy.hp <= 0:
-                        if isinstance(enemy, BossEnemy):
-                            self.start_finale(enemy, current_time)
-                        else:
-                            self.add_explosion(enemy.x, enemy.y)
-                        if self.rng.random() < ITEM_DROP_CHANCE:
-                            item_type = self.rng.choice(["HP", "MP", "STAR"])
-                            self.items.append(Item(enemy.x, enemy.y, item_type))
-                        self.enemies.remove(enemy)
-                        self.score += enemy.SCORE
-                        self.fx.popup(enemy.x, enemy.y, f"+{enemy.SCORE}", GOLD, 26)
-                        self.count_kill()
+                    if isinstance(bullet, BlastBullet):
+                        self.blast(bullet.x, bullet.y, BLAST_RADIUS, bullet.damage, bullet)
+                    else:
+                        self.damage_enemy(enemy, bullet.damage, bullet)
                     break
 
             if hit_something:
@@ -434,6 +496,8 @@ class Game:
                 self.fx.wall_hit(bullet, self.walls)
                 self.audio.wall_hit(bullet, self.player)
                 self.player_bullets.remove(bullet)
+                if isinstance(bullet, BlastBullet) and MAP_AREA.collidepoint(bullet.x, bullet.y):
+                    self.blast(bullet.x, bullet.y, BLAST_RADIUS, bullet.damage, bullet)
 
         for item in self.items[:]:
             if current_time - item.spawn_time > item.lifespan:
@@ -566,6 +630,8 @@ def main():
     clock = pygame.time.Clock()
 
     game = Game(screen, storage=Storage(get_save_path()))
+    if len(sys.argv) > 1: # Tạm thời, tới khi có màn chọn tank: python main.py 2
+        game.tank = list(TANK_TYPES)[int(sys.argv[1]) - 1]
     game.audio.open()
     game.renderer.prepare(game.walls)
     player_input = PlayerInput()

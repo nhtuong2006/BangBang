@@ -23,6 +23,12 @@ MUZZLE_GLOW = (46, (255, 170, 70))
 SPARK_GLOW = (10, (170, 105, 30))
 PUFF_STEP = 6
 EDGE_DEPTH = 120
+RING_TIME = 340
+RING_STEPS = 10
+AURA_INTERVAL = 45
+# Kỹ năng -> (bán kính, màu) của vòng sáng lúc vừa bấm
+SKILL_RINGS = {"armor": (74, (206, 220, 232)), "repair": (70, (112, 236, 134)), "stealth": (86, (170, 196, 255)), "rapid": (70, (255, 160, 80)),
+               "mine": (40, (255, 120, 100)), "trap": (TRAP_RADIUS, (130, 240, 226))}
 
 
 class Particle:
@@ -64,6 +70,8 @@ class Effects:
         self.fired_at = {}      # tank -> lúc vừa bắn
         self.hit_at = {}        # tank -> lúc vừa trúng đạn
         self.popups = []
+        self.rings = []         # (x, y, bán kính, màu, lúc bắt đầu)
+        self.next_aura_time = 0
         self.spawned_at = {}    # tank -> lúc vừa xuất hiện
         self.shake_power = 0
         self.shake_started = 0
@@ -116,6 +124,37 @@ class Effects:
         if self.time >= self.next_ghost_time:
             self.next_ghost_time = self.time + GHOST_INTERVAL
             self.ghosts.append((tank.x, tank.y, tank.body_sprite, tank.body_angle, self.time))
+
+    def ring(self, x, y, radius, color):
+        """Vòng sáng loang ra tới đúng bán kính tác dụng."""
+        self.rings.append((x, y, radius, color, self.time))
+
+    def skill_used(self, tank, skill):
+        """Lúc vừa bấm một kỹ năng của tank mới."""
+        if skill in SKILL_RINGS:
+            self.ring(tank.x, tank.y, *SKILL_RINGS[skill])
+        if skill in ("ram", "leap"): # Bụi tung lên ở chỗ vừa rời đi
+            for _ in range(7):
+                self.throw(SMOKE, tank.x, tank.y, self.rng.uniform(0, 2 * math.pi), (30, 120), (350, 700), (30, 58), None)
+
+    def skill_aura(self, tank):
+        """Hạt bay ra từ xe trong lúc kỹ năng còn tác dụng."""
+        if self.time < self.next_aura_time:
+            return
+        self.next_aura_time = self.time + AURA_INTERVAL
+        reach = tank.size / 2
+        if tank.is_active("repair"):
+            self.throw(TWINKLE, tank.x + self.rng.uniform(-reach, reach), tank.y + self.rng.uniform(-reach, reach),
+                       -math.pi / 2, (40, 90), (400, 700), (3, 5), (110, 240, 130))
+        if tank.is_active("rapid"):
+            back = math.radians(tank.body_angle) + math.pi
+            self.throw(SPARK, tank.x + math.cos(back) * reach, tank.y + math.sin(back) * reach,
+                       back + self.rng.uniform(-0.5, 0.5), (80, 220), (180, 360), (3, 5), (255, 170, 80))
+        if tank.is_ramming():
+            front = math.radians(tank.body_angle)
+            for side in (-0.9, 0.9):
+                self.throw(SPARK, tank.x + math.cos(front) * reach, tank.y + math.sin(front) * reach,
+                           front + math.pi + side, (120, 300), (160, 300), (3, 5), (255, 214, 130))
 
     def smoke(self, tank):
         """Khói bốc lên từ thân xe hỏng nặng."""
@@ -178,6 +217,7 @@ class Effects:
         self.flashes = [f for f in self.flashes if self.time - f[-1] < FLASH_TIME]
         self.ghosts = [g for g in self.ghosts if self.time - g[-1] < GHOST_TIME]
         self.fired_at = {tank: t for tank, t in self.fired_at.items() if self.time - t < RECOIL_TIME}
+        self.rings = [r for r in self.rings if self.time - r[-1] < RING_TIME]
         self.popups = [p for p in self.popups if self.time - p.started < POPUP_TIME]
         self.spawned_at = {tank: t for tank, t in self.spawned_at.items() if self.time - t < SPAWN_FADE_TIME}
         self.hit_at = {tank: t for tank, t in self.hit_at.items() if self.time - t < HIT_FLASH_TIME}
@@ -236,6 +276,14 @@ class Effects:
     def draw_ghosts(self, surface, camera_x, camera_y):
         for x, y, sprite, angle, started in self.ghosts:
             sprite.draw_tinted(surface, x - camera_x, y - camera_y, angle, (150, 215, 255), int(80 * self._left(started, GHOST_TIME)))
+
+    def draw_rings(self, surface, camera_x, camera_y):
+        for x, y, radius, color, started in self.rings:
+            left = self._left(started, RING_TIME)
+            step = math.ceil((1 - left ** 2) * RING_STEPS) or 1 # Loang nhanh lúc đầu
+            image = _get_ring(round(radius * step / RING_STEPS), color)
+            image.set_alpha(int(255 * min(1, 1.6 * left)))
+            surface.blit(image, image.get_rect(center=(round(x - camera_x), round(y - camera_y))))
 
     def draw_flashes(self, surface, camera_x, camera_y):
         sprite = shared_sprite("muzzle flash", _build_muzzle_flash)
@@ -303,6 +351,16 @@ def prepare():
         _get_edge(side)
     for size in range(PUFF_STEP, 174, PUFF_STEP):
         _get_puff(size)
+
+
+def _get_ring(radius, color):
+    def create():
+        size = 2 * radius + 8
+        image = pygame.Surface((size, size), pygame.SRCALPHA)
+        for width, alpha in ((8, 70), (5, 150), (2, 255)): # Đậm ở giữa nét, mờ ra hai bên
+            pygame.draw.circle(image, (*color, alpha), (size // 2, size // 2), radius + width // 2, width)
+        return image
+    return shared_sprite(("ring", radius, color), create)
 
 
 def _get_edge(side):

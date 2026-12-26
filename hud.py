@@ -1,12 +1,11 @@
 """HUD trong trận: ô điểm, thanh kỹ năng, bảng máu, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm. Khung nào che mất xe thì tự mờ đi."""
 import math
-from dataclasses import dataclass
 import pygame
 from settings import *
 from assets import Sprite, shared_sprite
 from base_tank import visible_tanks
-from command import DASH, HOMING, SHIELD, SPREAD
 from game_clock import game_clock
+from tanks import TANK_TYPES
 from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, TITLE_GOLD, TITLE_RED, WARNING_COLOR,
                 blit_center, get_hp_color, get_icon, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
 
@@ -29,31 +28,7 @@ TRAIL_DELAY = 350               # Phần máu vừa mất đứng yên bấy lâ
 TRAIL_SPEED = 45                # Máu mỗi giây
 
 
-@dataclass(frozen=True)
-class Skill:
-    name: str   # Vừa là tên trong Command, vừa là tên icon và tiền tố thuộc tính của Tank
-    label: str
-    key: str
-    color: tuple
-
-    def get_remaining(self, player):
-        """Số mili giây còn phải chờ hồi chiêu."""
-        ready_time = getattr(player, f"last_{self.name}_time") + self.get_cooldown(player)
-        return max(0, ready_time - game_clock.get_ticks())
-
-    def get_cooldown(self, player):
-        return getattr(player, f"{self.name}_cooldown")
-
-    def has_energy(self, player):
-        return player.mp >= getattr(player, f"{self.name}_cost")
-
-
-SKILLS = [
-    Skill(DASH, "LƯỚT", "SPACE", (255, 222, 84)),
-    Skill(SHIELD, "KHIÊN", "E", (124, 212, 255)),
-    Skill(SPREAD, "CHÙM", "Q", (255, 164, 66)),
-    Skill(HOMING, "ĐUỔI", "CH.PHẢI", (255, 118, 206)),
-]
+SKILLS = TANK_TYPES[DEFAULT_TANK].skills # Tank nào cũng có đúng chừng này ô
 SKILLS_RECT = pygame.Rect(0, 0, len(SKILLS) * (SLOT_SIZE + SLOT_GAP) - SLOT_GAP, SLOT_SIZE)
 SKILLS_RECT.midbottom = (WIDTH // 2, HEIGHT - 18)
 
@@ -89,7 +64,7 @@ class Hud:
 
     def check_energy(self, player, skills):
         """Gọi trước khi xe thực hiện lệnh: ghi nhận kỹ năng không dùng được chỉ vì thiếu năng lượng."""
-        for skill in SKILLS:
+        for skill in player.kind.skills:
             if skill.name in skills and not skill.get_remaining(player) and not skill.has_energy(player):
                 self._warning = (skill.name, game_clock.get_ticks())
 
@@ -222,7 +197,7 @@ class Hud:
     def draw_skills(self, surface, area, player):
         warning = self.get_warning()
         rect = pygame.Rect(area.topleft, (SLOT_SIZE, SLOT_SIZE))
-        for skill in SKILLS:
+        for skill in player.kind.skills:
             remaining = skill.get_remaining(player)
             has_energy = skill.has_energy(player)
             surface.blit(get_slot(skill, has_energy, not remaining), rect)
@@ -233,9 +208,24 @@ class Hud:
                 blit_center(surface, get_text(f"{remaining / 1000:.1f}", 24, WHITE), rect.center)
             if warning == skill.name:
                 surface.blit(rounded_box(rect.size, 12, (*WARNING_COLOR, 60), (*WARNING_COLOR, 255), 3), rect)
+            self.draw_skill_state(surface, rect, skill, player)
             if not has_energy:
                 blit_center(surface, get_energy_badge(), (rect.right - 2, rect.y - 1))
             rect = rect.move(SLOT_SIZE + SLOT_GAP, 0)
+
+    def draw_skill_state(self, surface, rect, skill, player):
+        """Vạch sáng cho kỹ năng đang có tác dụng hoặc đang tích lực, chấm cho số lần còn trữ."""
+        ratio = player.get_active_ratio(skill.name)
+        if skill.name == "charge" and player.get_charge() is not None:
+            ratio = player.get_charge()
+        if ratio > 0:
+            surface.blit(rounded_box(rect.size, 12, (*skill.color, 45), (*skill.color, 255), 3), rect)
+            bar = pygame.Rect(rect.x + 10, rect.y + 21, round((SLOT_SIZE - 20) * ratio), 3)
+            pygame.draw.rect(surface, WHITE, bar, border_radius=2)
+        for i in range(skill.charges if skill.charges > 1 else 0):
+            spot = (rect.x + 10, rect.y + 31 + 11 * i)
+            pygame.draw.circle(surface, (6, 10, 8), spot, 5)
+            pygame.draw.circle(surface, skill.color if i < player.charges[skill.name] else DISABLED_COLOR, spot, 3)
 
     def draw_banner(self, screen, waves):
         """Chữ lớn báo đợt sắp tới cùng số giây còn được nghỉ, hiện dần và tan dần."""
@@ -318,7 +308,7 @@ def get_slot(skill, enabled, show_icon):
         blit_center(slot, get_text(skill.key, SLOT_TEXT_SIZE, (226, 230, 226) if enabled else DISABLED_COLOR), (middle, 13))
         blit_center(slot, get_text(skill.label, SLOT_TEXT_SIZE, color), (middle, SLOT_SIZE - 13))
         if show_icon:
-            blit_center(slot, get_icon(skill.name, 28, color), (middle, middle))
+            blit_center(slot, get_icon(skill.icon, 28, color), (middle, middle))
         return slot
     return shared_sprite(("slot", skill, enabled, show_icon), create)
 
@@ -406,7 +396,7 @@ def get_energy_badge():
 
 def prepare():
     """Dựng sẵn để không bị khựng ở lần đầu hồi chiêu hoặc thiếu năng lượng giữa trận."""
-    for skill in SKILLS:
+    for skill in (skill for kind in TANK_TYPES.values() for skill in kind.skills):
         for enabled in (True, False):
             for show_icon in (True, False):
                 get_slot(skill, enabled, show_icon)

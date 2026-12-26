@@ -26,6 +26,7 @@ def muzzle_position(x, y, angle_rad, length, walls):
 
 # Đạn người chơi: thuôn tròn, vàng hoặc xanh. Đạn địch: góc cạnh, viền tối, đỏ hoặc hồng.
 class Bullet:
+    DAMAGE = PLAYER_BULLET_DAMAGE
     SPEED = BULLET_SPEED
     IMAGE = 'bullet.png'
     IMAGE_LENGTH = BULLET_LENGTH
@@ -33,10 +34,11 @@ class Bullet:
     RAMP = ((255, 120, 0), (255, 176, 20), (255, 222, 70), (255, 255, 225)) # Màu từ chỗ tối tới chỗ sáng của ảnh
     GLOW = (30, (190, 140, 30)) # Quầng sáng: (bán kính, màu)
 
-    def __init__(self, x, y, angle_rad):
+    def __init__(self, x, y, angle_rad, damage=None, speed=None):
         self.x = x
         self.y = y
-        self.speed = self.SPEED
+        self.damage = self.DAMAGE if damage is None else damage
+        self.speed = self.SPEED if speed is None else speed
         self.radius = BULLET_RADIUS
         self.shooter = None # Loại địch đã bắn (EnemyTank.KIND), để thống kê sát thương
 
@@ -110,6 +112,37 @@ class HomingBullet(Bullet):
             
         self.x += self.dx
         self.y += self.dy
+
+class BlastBullet(Bullet):
+    """Đạn nổ: chạm địch hoặc tường thì Game cho nổ lan."""
+    DAMAGE = BLAST_DAMAGE
+    IMAGE_LENGTH = 50
+    RAMP = ((214, 52, 0), (255, 122, 20), (255, 190, 60), (255, 250, 205))
+    GLOW = (44, (220, 110, 25))
+
+class PierceBullet(Bullet):
+    """Đạn xuyên: trúng địch thì bay tiếp, mỗi địch chỉ dính một lần."""
+    DAMAGE = PIERCE_DAMAGE
+    SPEED = PIERCE_BULLET_SPEED
+    IMAGE_LENGTH = 62
+    RAMP = ((70, 90, 240), (120, 170, 255), (190, 225, 255), (255, 255, 255))
+    GLOW = (44, (70, 110, 230))
+
+    def __init__(self, x, y, angle_rad):
+        super().__init__(x, y, angle_rad)
+        self.already_hit = set()
+
+class ChargeBullet(Bullet):
+    """Phát tích lực, power từ 0 tới 1: càng đầy càng to và đau."""
+    SPEED = CHARGE_BULLET_SPEED
+    RAMP = ((40, 170, 220), (120, 230, 250), (220, 255, 250), (255, 255, 255))
+
+    def __init__(self, x, y, angle_rad, power):
+        low, high = CHARGE_DAMAGE
+        self.IMAGE_LENGTH = 38 + 4 * round(8 * power) # Vài cỡ thôi để dùng lại ảnh
+        self.GLOW = (30 + 4 * round(7 * power), (60, 190, 215))
+        super().__init__(x, y, angle_rad, damage=round(low + (high - low) * power))
+        self.power = power
 
 class EnemyBullet(Bullet):
     """Đạn thường của địch: bay và va chạm y như Bullet, chỉ khác hình: mũi tên có ngạnh."""

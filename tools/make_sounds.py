@@ -131,6 +131,38 @@ def shot_boss(rng, p):
     return drive(mix((1, 0, tone(0.55, 150 * p, 40 * p, 6, (1, 0.6, 0.35, 0.2))), (1, 0, noise(rng, 0.4, 80, 1500, 10)), (0.4, 0, noise(rng, 0.06, 1500, 8000, 50))), 2.6)
 
 
+def shot_heavy(rng, p):
+    """Pháo lớn: đục và dày hơn tiếng bắn thường, vẫn sáng hơn tank địch."""
+    return drive(mix((1, 0, tone(0.32, 380 * p, 74 * p, 11, (1, 0.6, 0.35), curve=5)), (0.8, 0, noise(rng, 0.16, 300, 3200, 26))), 2.4)
+
+
+def shot_light(rng, p):
+    """Tiếng tạch ngắn, nhẹ, để bắn dồn không mệt tai."""
+    return drive(mix((1, 0, tone(0.09, 980 * p, 260 * p, 38, (1, 0.35), curve=5)), (0.45, 0, noise(rng, 0.04, 1800, 8000, 90))), 1.3)
+
+
+def shot_marksman(rng, p):
+    """Đanh, có đuôi gió ngắn."""
+    return mix((1, 0, drive(mix((1, 0, tone(0.2, 1500 * p, 210 * p, 20, (1, 0.4, 0.2), curve=7)), (0.6, 0, noise(rng, 0.05, 2000, 10000, 60))), 1.6)),
+               (0.35, 0.03, sweep_noise(rng, 0.24, 5200, 1200)))
+
+
+def shot_blast(rng, p):
+    """Súng cối: tiếng bụp trầm rồi vút đi."""
+    return mix((1, 0, drive(tone(0.34, 260 * p, 88 * p, 10, (1, 0.5, 0.3)), 2.4)), (0.7, 0, noise(rng, 0.12, 250, 2200, 30)), (0.4, 0.06, sweep_noise(rng, 0.32, 700, 2600)))
+
+
+def shot_pierce(rng, p):
+    """Tia năng lượng xé qua."""
+    return mix((1, 0, tone(0.36, 2300 * p, 520 * p, 9, (1, 0, 0.5, 0, 0.25), curve=2.2)), (0.7, 0, tone(0.36, 2330 * p, 530 * p, 9, (1, 0, 0.5), curve=2.2)),
+               (0.6, 0, noise(rng, 0.1, 3000, 12000, 40)))
+
+
+def shot_charge(rng, p):
+    """Phóng hết lực đã tích: nặng ở dưới, sáng ở trên."""
+    return drive(mix((1, 0, tone(0.5, 760 * p, 64 * p, 7, (1, 0.6, 0.35, 0.2), curve=4)), (0.5, 0, tone(0.4, 1900 * p, 640 * p, 9)), (0.7, 0, noise(rng, 0.22, 500, 6000, 18))), 2.2)
+
+
 # --- Va chạm và nổ ---
 def hit_wall(rng, p):
     """Đá vụn: khô và ngắn."""
@@ -161,6 +193,62 @@ def boss_explosion(rng, p):
 # --- Kỹ năng và vật phẩm ---
 def dash(rng, p):
     return sweep_noise(rng, 0.3, 700 * p, 6500 * p)
+
+
+def ram(rng, p):
+    """Động cơ gầm lên rồi lao đi."""
+    return drive(mix((1, 0, tone(0.45, 70 * p, 190 * p, 3, (1, 0.8, 0.6, 0.4, 0.3), attack=0.03, curve=1, vibrato=(34, 0.06))), (0.7, 0, sweep_noise(rng, 0.45, 300, 2600))), 2.2)
+
+
+def ram_hit(rng, p):
+    """Hai khối thép đâm nhau."""
+    ring = mix(*[(level, 0, tone(0.4, f * p, None, d)) for f, level, d in ((233, 1, 11), (391, 0.8, 13), (647, 0.5, 17), (1043, 0.35, 24))])
+    return drive(mix((1, 0, ring), (1, 0, noise(rng, 0.14, 100, 2600, 26)), (0.8, 0, tone(0.25, 130, 45, 13))), 2.4)
+
+
+def armor_on(rng, p):
+    """Các tấm thép khép lại: ba tiếng lách cách rồi khóa."""
+    clank = lambda f, d: mix((1, 0, tone(0.16, f, None, d, (1, 0, 0.6, 0, 0.3))), (0.6, 0, noise(rng, 0.03, 900, 6000, 90)))
+    return mix((0.6, 0, clank(520, 30)), (0.7, 0.08, clank(590, 30)), (0.8, 0.16, clank(660, 30)), (1, 0.27, mix((1, 0, clank(330, 12)), (0.8, 0, tone(0.3, 110, 80, 9)))))
+
+
+def repair(rng, p):
+    """Cờ lê vặn vài nhịp rồi báo xong."""
+    click = lambda: mix((1, 0, noise(rng, 0.03, 1500, 7000, 110)), (0.6, 0, tone(0.05, 1300, 900, 60)))
+    return mix(*[(0.6, i * 0.07, click()) for i in range(5)], (0.8, 0.38, notes((69, 76), 0.08, 0.34, decay=9, harmonics=(1, 0.3))))
+
+
+def stealth(rng, p):
+    """Âm chìm xuống, mờ dần."""
+    return mix((1, 0, tone(0.7, 880, 220, 3.5, (1, 0.2), attack=0.06, curve=1.2, vibrato=(9, 0.02))), (0.6, 0.02, tone(0.7, 1320, 330, 4, attack=0.08, curve=1.2)),
+               (0.6, 0, sweep_noise(rng, 0.65, 5000, 500)))
+
+
+def rapid(rng, p):
+    """Nòng súng quay nhanh dần."""
+    return mix(*[(0.6 + 0.08 * i, at, mix((1, 0, tone(0.07, 420 + 85 * i, None, 40, (1, 0.5, 0.3))), (0.4, 0, noise(rng, 0.02, 2000, 8000, 120))))
+                 for i, at in enumerate((0, 0.09, 0.165, 0.225, 0.275, 0.32, 0.36))])
+
+
+def mine_place(rng, p):
+    """Đặt xuống, rồi hai tiếng bíp nhỏ báo sẵn sàng."""
+    return mix((1, 0, tone(0.12, 190 * p, 90 * p, 24, (1, 0.5))), (0.6, 0, noise(rng, 0.05, 400, 3000, 60)), (0.35, 0.2, tone(0.05, 1500, None, 25)), (0.35, 0.3, tone(0.05, 1500, None, 25)))
+
+
+def leap(rng, p):
+    """Phụt mạnh một cái rồi vút ngược."""
+    return mix((1, 0, noise(rng, 0.16, 200, 2800, 20)), (0.9, 0.01, sweep_noise(rng, 0.3, 4800 * p, 700 * p)), (0.5, 0, tone(0.2, 300 * p, 120 * p, 14)))
+
+
+def trap(rng, p):
+    """Lưới điện trải ra rồi ngân rung."""
+    return mix((0.8, 0, sweep_noise(rng, 0.25, 800, 4500)), (1, 0.1, tone(0.6, 392, 330, 5, (1, 0, 0.5, 0, 0.25), attack=0.02, vibrato=(22, 0.03))), (0.5, 0.1, tone(0.6, 588, 494, 6, attack=0.02)))
+
+
+def charge(rng, p):
+    """Tích lực: rít êm lên cao trong đúng một giây."""
+    rise = mix((1, 0, tone(1.0, 180, 1040, 0.1, (1, 0.3, 0.12), attack=0.05, curve=0.4)), (0.35, 0, tone(1.0, 270, 1560, 0.1, attack=0.05, curve=0.4)))
+    return [v * (0.3 + 0.7 * i / len(rise)) for i, v in enumerate(rise)]
 
 
 def shield_on(rng, p):
@@ -355,8 +443,13 @@ def music_boss(rng, p):
 SOUNDS = {
     "shot_player": (shot_player, 3, 0.15), "shot_tank": (shot_tank, 3, 0.15), "shot_sniper": (shot_sniper, 3, 0.17),
     "shot_homing": (shot_homing, 3, 0.14), "shot_spread": (shot_spread, 3, 0.17), "shot_boss": (shot_boss, 2, 0.19),
+    "shot_heavy": (shot_heavy, 3, 0.17), "shot_light": (shot_light, 3, 0.12), "shot_marksman": (shot_marksman, 3, 0.16),
+    "shot_blast": (shot_blast, 2, 0.17), "shot_pierce": (shot_pierce, 2, 0.15), "shot_charge": (shot_charge, 2, 0.19),
     "hit_wall": (hit_wall, 3, 0.09), "hit_enemy": (hit_enemy, 3, 0.13), "hurt": (hurt, 3, 0.20),
     "explosion": (explosion, 3, 0.19), "boss_explosion": (boss_explosion, 1, 0.24),
+    "ram": (ram, 1, 0.16), "ram_hit": (ram_hit, 3, 0.19), "armor_on": (armor_on, 1, 0.15), "repair": (repair, 1, 0.13),
+    "stealth": (stealth, 1, 0.13), "rapid": (rapid, 1, 0.14), "mine_place": (mine_place, 2, 0.13), "leap": (leap, 2, 0.14),
+    "trap": (trap, 1, 0.14), "charge": (charge, 1, 0.12),
     "dash": (dash, 2, 0.13), "shield_on": (shield_on, 1, 0.14), "shield_block": (shield_block, 3, 0.15),
     "pickup_hp": (pickup_hp, 1, 0.15), "pickup_mp": (pickup_mp, 1, 0.15), "pickup_star": (pickup_star, 1, 0.16),
     "no_energy": (no_energy, 1, 0.13),

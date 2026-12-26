@@ -2,26 +2,31 @@ import pygame
 import math
 from settings import *
 from game_clock import game_clock
-from assets import Sprite, load_image
+from assets import Sprite, load_image, recolor, shared_sprite
 from effects import rotate_body
 from base_tank import BaseTank
-from bullet import Bullet, HomingBullet
+from bullet import BlastBullet, Bullet, ChargeBullet, HomingBullet, PierceBullet
 from command import DASH, HOMING, SHIELD, SPREAD
+from gadgets import Mine, Trap
+from tanks import TANK_TYPES
 from ui import MP_COLOR, get_hp_color
 
 class Tank(BaseTank):
-    """Xe của người chơi: thêm năng lượng và các kỹ năng."""
+    """Xe của người chơi: năng lượng và các kỹ năng. Chỉ số và bộ kỹ năng lấy từ TANKS trong settings.py.
+
+    Mỗi khung hình, self.used là các kỹ năng vừa dùng và self.placed là mìn, bẫy vừa đặt; Game đọc hai
+    danh sách này để phát hiệu ứng, âm thanh và đưa đồ vật vào trận.
+    """
     SIZE = PLAYER_SIZE
-    SPEED = PLAYER_SPEED
-    MAX_HP = PLAYER_MAX_HP
-    BODY_IMAGE = 'player_body.png'
     TURRET_IMAGE = 'player_turret.png'
     TURRET_ZOOM = PLAYER_TURRET_ZOOM
-    TURRET_MOUNT = WIDE_BODY_MOUNT
 
     is_dashing = False
 
-    def __init__(self, x, y):
+    def __init__(self, x, y, kind=DEFAULT_TANK):
+        self.kind = TANK_TYPES[kind]
+        self.SPEED, self.MAX_HP = self.kind.speed, self.kind.hp
+        self.BODY_IMAGE, self.TURRET_MOUNT = self.kind.body, self.kind.mount
         super().__init__(x, y)
         self.base_speed = self.speed
         self.has_body_image = load_image(self.BODY_IMAGE) is not None
@@ -35,30 +40,101 @@ class Tank(BaseTank):
 
         self.is_dashing = False
         self.dash_duration = DASH_DURATION
-        self.dash_cooldown = DASH_COOLDOWN
-        self.dash_cost = DASH_COST
         self.dash_start_time = 0
-        self.last_dash_time = -self.dash_cooldown
-
         self.is_shielded = False
         self.shield_duration = SHIELD_DURATION
-        self.shield_cooldown = SHIELD_COOLDOWN
-        self.shield_cost = SHIELD_COST
         self.shield_start_time = 0
-        self.last_shield_time = -self.shield_cooldown
 
-        self.spread_cooldown = SPREAD_COOLDOWN
-        self.spread_cost = SPREAD_COST
-        self.last_spread_time = -self.spread_cooldown
-
-        self.homing_cooldown = HOMING_COOLDOWN
-        self.homing_cost = HOMING_COST
-        self.last_homing_time = -self.homing_cooldown
-
-        self.normal_shoot_cooldown = NORMAL_SHOOT_COOLDOWN
+        self.normal_shoot_cooldown = self.kind.cooldown
         self.last_normal_shoot_time = -self.normal_shoot_cooldown
 
-    def update_skills(self, skills):
+        # Mỗi kỹ năng có ba thuộc tính: <tên>_cost, <tên>_cooldown, last_<tên>_time
+        self.skills = {skill.skill: skill for skill in self.kind.skills}
+        for name, skill in self.skills.items():
+            setattr(self, f"{name}_cost", skill.cost)
+            setattr(self, f"{name}_cooldown", skill.cooldown)
+            setattr(self, f"last_{name}_time", -skill.cooldown)
+        self.charges = {name: skill.charges for name, skill in self.skills.items() if skill.charges > 1}
+        self.recharge_at = dict.fromkeys(self.charges, 0)
+
+        self.used = []
+        self.placed = []
+        self.active_until = {}          # Kỹ năng kéo dài -> lúc hết tác dụng
+        self.forced_move = None         # (vx, vy, tới lúc nào) khi đang húc hoặc bật lùi
+        self.ram_hits = set()           # Những địch đã dính cú húc này
+        self.repaired_at = 0
+        self.charging_since = None
+        self.last_skills = frozenset()
+
+    # ------------------------------------------------------------------
+    # Hồi chiêu, năng lượng
+    # ------------------------------------------------------------------
+    def get_cost(self, name):
+        return getattr(self, f"{name}_cost")
+
+    def get_cooldown(self, name):
+        return getattr(self, f"{name}_cooldown")
+
+    def get_remaining(self, name):
+        """Số mili giây còn phải chờ hồi chiêu."""
+        if name in self.charges:
+            return 0 if self.charges[name] else max(0, self.recharge_at[name] - game_clock.get_ticks())
+        return max(0, getattr(self, f"last_{name}_time") + self.get_cooldown(name) - game_clock.get_ticks())
+
+    def try_use(self, name):
+        """Trừ năng lượng và bắt đầu hồi chiêu. False nếu tank này không có kỹ năng đó hoặc chưa dùng được."""
+        if name not in self.skills or self.get_remaining(name) or self.mp < self.get_cost(name):
+            return False
+        now = game_clock.get_ticks()
+        self.mp -= self.get_cost(name)
+        setattr(self, f"last_{name}_time", now)
+        if name in self.charges:
+            if self.charges[name] == self.skills[name].charges:
+                self.recharge_at[name] = now + self.get_cooldown(name)
+            self.charges[name] -= 1
+        self.used.append(name)
+        return True
+
+    def is_active(self, name):
+        return game_clock.get_ticks() < self.active_until.get(name, 0)
+
+    def get_active_ratio(self, name):
+        """Kỹ năng kéo dài còn lại bao nhiêu phần, để HUD vẽ."""
+        if not self.is_active(name):
+            return 0
+        started = getattr(self, f"last_{name}_time")
+        return (self.active_until[name] - game_clock.get_ticks()) / (self.active_until[name] - started)
+
+    def get_charge(self):
+        """Phát tích lực đã đầy bao nhiêu, từ 0 tới 1. None khi không tích."""
+        if self.charging_since is None:
+            return None
+        return min(1, (game_clock.get_ticks() - self.charging_since) / CHARGE_TIME)
+
+    def get_damage_factor(self):
+        return ARMOR_DAMAGE_FACTOR if self.is_active("armor") else 1
+
+    def is_ramming(self):
+        return self.forced_move is not None and "ram" in self.skills
+
+    def is_concealed(self):
+        return super().is_concealed() or self.is_active("stealth")
+
+    def take_placed(self):
+        placed, self.placed = self.placed, []
+        return placed
+
+    # ------------------------------------------------------------------
+    # Mỗi khung hình
+    # ------------------------------------------------------------------
+    def update(self, command, walls, tracks_list):
+        self.used = []
+        bullets = super().update(command, walls, tracks_list)
+        self.last_skills = command.skills
+        return bullets
+
+    def update_skills(self, command):
+        skills = command.skills
         current_time = game_clock.get_ticks()
 
         if self.is_invincible and (current_time - self.invincible_start_time >= self.invincible_duration):
@@ -67,52 +143,164 @@ class Tank(BaseTank):
         if self.mp < self.max_mp:
             self.mp += PLAYER_MP_REGEN
 
-        if DASH in skills and not self.is_dashing:
-            if self.mp >= self.dash_cost and (current_time - self.last_dash_time >= self.dash_cooldown):
-                self.mp -= self.dash_cost
-                self.is_dashing = True
-                self.dash_start_time = current_time
-                self.last_dash_time = current_time
-                self.speed = self.base_speed * DASH_SPEED_MULTIPLIER
+        for name in self.charges:
+            if self.charges[name] < self.skills[name].charges and current_time >= self.recharge_at[name]:
+                self.charges[name] += 1
+                self.recharge_at[name] += self.get_cooldown(name)
 
+        if DASH in skills and not self.is_dashing and self.try_use(DASH):
+            self.start_dash()
+        # Giữ phím không được tiêu luôn lần lướt thứ hai
+        if "dash2" in skills and "dash2" not in self.last_skills and self.try_use("dash2"):
+            self.start_dash()
         if self.is_dashing and (current_time - self.dash_start_time >= self.dash_duration):
             self.is_dashing = False
             self.speed = self.base_speed
 
-        if SHIELD in skills and not self.is_shielded:
-            if self.mp >= self.shield_cost and (current_time - self.last_shield_time >= self.shield_cooldown):
-                self.mp -= self.shield_cost
-                self.is_shielded = True
-                self.shield_start_time = current_time
-                self.last_shield_time = current_time
-
+        if SHIELD in skills and not self.is_shielded and self.try_use(SHIELD):
+            self.is_shielded = True
+            self.shield_start_time = current_time
         if self.is_shielded and (current_time - self.shield_start_time >= self.shield_duration):
             self.is_shielded = False
 
+        if "ram" in skills and self.try_use("ram"):
+            self.ram_hits = set()
+            self.start_forced_move(self.angle_rad, RAM_DISTANCE, RAM_DURATION)
+        if "leap" in skills and self.try_use("leap"):
+            self.start_forced_move(self.angle_rad + math.pi, LEAP_DISTANCE, LEAP_DURATION)
+        for name, duration in (("armor", ARMOR_DURATION), ("repair", REPAIR_DURATION), ("stealth", STEALTH_DURATION), ("rapid", RAPID_DURATION)):
+            if name in skills and self.try_use(name):
+                self.active_until[name] = current_time + duration
+                self.repaired_at = current_time if name == "repair" else self.repaired_at
+        if "mine" in skills and self.try_use("mine"):
+            self.placed.append(Mine(self.x, self.y))
+        if "trap" in skills and self.try_use("trap"):
+            self.placed.append(Trap(self.x, self.y))
+        self.update_repair(current_time)
+
+    def start_dash(self):
+        self.is_dashing = True
+        self.dash_start_time = game_clock.get_ticks()
+        self.speed = self.base_speed * DASH_SPEED_MULTIPLIER
+
+    def start_forced_move(self, angle, distance, duration):
+        speed = distance / (duration * FPS / 1000)
+        self.forced_move = (math.cos(angle) * speed, math.sin(angle) * speed, game_clock.get_ticks() + duration)
+
+    def update_repair(self, now):
+        end = self.active_until.get("repair", 0)
+        if self.repaired_at < end and self.hp > 0:
+            step = min(now, end) - self.repaired_at
+            self.repaired_at += step
+            self.hp = min(self.max_hp, round(self.hp + REPAIR_AMOUNT * step / REPAIR_DURATION, 6))
+
     def move(self, command, walls, tracks_list):
-        self.update_skills(command.skills)
+        self.update_skills(command)
+        if self.forced_move:
+            vx, vy, until = self.forced_move
+            if game_clock.get_ticks() < until:
+                self.push(vx, vy, walls)
+                if self.is_ramming(): # Húc thì thân xe quay theo, bật lùi thì vẫn hướng về phía địch
+                    self.body_angle = math.degrees(math.atan2(vy, vx))
+                return
+            self.forced_move = None
         super().move(command, walls, tracks_list)
 
+    # ------------------------------------------------------------------
+    # Bắn
+    # ------------------------------------------------------------------
     def fire(self, command, walls):
         bullets = []
-        if command.fire:
+        if command.fire and self.charging_since is None:
             bullets.append(self.shoot(walls))
         if HOMING in command.skills:
             bullets.append(self.shoot_homing(walls))
         if SPREAD in command.skills:
             bullets.extend(self.shoot_spread(walls))
+        if "blast" in command.skills:
+            bullets.append(self.shoot_skill("blast", BlastBullet, walls))
+        if "pierce" in command.skills:
+            bullets.append(self.shoot_skill("pierce", PierceBullet, walls))
+        bullets.append(self.shoot_charge(command, walls))
         return [bullet for bullet in bullets if bullet]
 
+    def reveal(self):
+        """Vừa bắn: lộ vị trí trong bụi cỏ, và hết tàng hình."""
+        self.reveal_timer = game_clock.get_ticks() + REVEAL_DURATION
+        self.active_until.pop("stealth", None)
+
+    def shoot(self, walls=()):
+        current_time = game_clock.get_ticks()
+        cooldown = self.normal_shoot_cooldown * (RAPID_COOLDOWN_FACTOR if self.is_active("rapid") else 1)
+        if current_time - self.last_normal_shoot_time >= cooldown:
+            self.last_normal_shoot_time = current_time
+            self.reveal()
+            return Bullet(*self.get_muzzle(walls), self.angle_rad, self.kind.damage, self.kind.bullet_speed)
+        return None
+
+    def shoot_spread(self, walls=()):
+        if not self.try_use(SPREAD):
+            return []
+        self.reveal()
+        spread_angle = math.radians(SPREAD_ANGLE_DEG)
+        x, y = self.get_muzzle(walls)
+        return [Bullet(x, y, self.angle_rad), Bullet(x, y, self.angle_rad - spread_angle), Bullet(x, y, self.angle_rad + spread_angle)]
+
+    def shoot_homing(self, walls=()):
+        return self.shoot_skill(HOMING, HomingBullet, walls)
+
+    def shoot_skill(self, name, bullet_class, walls):
+        if not self.try_use(name):
+            return None
+        self.reveal()
+        return bullet_class(*self.get_muzzle(walls), self.angle_rad)
+
+    def shoot_charge(self, command, walls):
+        """Bấm thì bắt đầu tích, thả ra thì bắn. Trong lúc tích đi chậm và không bắn thường."""
+        if self.charging_since is None:
+            if "charge" not in command.skills or not self.try_use("charge"):
+                return None
+            self.charging_since = game_clock.get_ticks()
+            self.speed = self.base_speed * CHARGE_SPEED_FACTOR
+        if "charge" in command.held:
+            return None
+        power = self.get_charge()
+        self.charging_since = None
+        self.speed = self.base_speed
+        self.last_charge_time = game_clock.get_ticks() # Hồi chiêu tính từ lúc bắn
+        self.reveal()
+        return ChargeBullet(*self.get_muzzle(walls), self.angle_rad, power)
+
+    # ------------------------------------------------------------------
+    # Hình ảnh
+    # ------------------------------------------------------------------
     def make_fallback_body(self):
         image = super().make_fallback_body()
         image.fill(YELLOW if self.is_dashing else GREEN)
         pygame.draw.rect(image, BLACK, (0, 0, self.size, 5)) # Vạch đen đánh dấu đầu xe
         return image
 
+    def load_body(self):
+        def create():
+            side = round(self.size * self.kind.zoom)
+            image = load_image(self.kind.body, (side, side))
+            if image is None:
+                image = self.make_fallback_body()
+            elif self.kind.ramp:
+                image = recolor(image, self.kind.ramp)
+            return Sprite(add_plates(image, self.kind.ramp) if self.kind.plates else image, rotate=rotate_body)
+        return shared_sprite(("player body", self.kind.id), create)
+
+    def load_turret(self):
+        if self.kind.ramp is None:
+            return super().load_turret()
+        plain = super().load_turret()
+        return shared_sprite(("player turret", self.kind.id), lambda: Sprite(recolor(plain.image, self.kind.ramp), plain.pivot))
+
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        alpha = CONCEALED_PLAYER_ALPHA if self.is_concealed() else 255
+        alpha = STEALTH_ALPHA if self.is_active("stealth") else CONCEALED_PLAYER_ALPHA if self.is_concealed() else 255
 
         if not self.has_body_image:
             self.body_sprite = Sprite(self.make_fallback_body(), rotate=rotate_body) # Đổi màu khi lướt
@@ -123,34 +311,24 @@ class Tank(BaseTank):
         self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, get_hp_color(self))
         self.draw_bar(surface, offset_x, offset_y, MP_BAR_OFFSET, self.mp / self.max_mp, MP_COLOR)
 
-    def shoot(self, walls=()):
-        current_time = game_clock.get_ticks()
-        if current_time - self.last_normal_shoot_time >= self.normal_shoot_cooldown:
-            self.last_normal_shoot_time = current_time
-            self.reveal_timer = current_time + REVEAL_DURATION
-            return Bullet(*self.get_muzzle(walls), self.angle_rad)
-        return None
 
-    def shoot_spread(self, walls=()):
-        current_time = game_clock.get_ticks()
-        if self.mp >= self.spread_cost and (current_time - self.last_spread_time >= self.spread_cooldown):
-            self.mp -= self.spread_cost
-            self.last_spread_time = current_time
-            self.reveal_timer = current_time + REVEAL_DURATION
-            spread_angle = math.radians(SPREAD_ANGLE_DEG)
-            x, y = self.get_muzzle(walls)
-            return [
-                Bullet(x, y, self.angle_rad),
-                Bullet(x, y, self.angle_rad - spread_angle),
-                Bullet(x, y, self.angle_rad + spread_angle)
-            ]
-        return []
+def add_plates(image, ramp):
+    """Vẽ thêm tấm giáp hai bên và lưỡi húc ở đầu xe lên ảnh thân (đầu xe hướng lên trên)."""
+    scale = 4
+    width, height = image.get_size()
+    big = pygame.transform.smoothscale(image, (width * scale, height * scale))
+    dark, middle, light = ramp[0], ramp[1], ramp[2]
+    w, h = width * scale, height * scale
 
-    def shoot_homing(self, walls=()):
-        current_time = game_clock.get_ticks()
-        if self.mp >= self.homing_cost and (current_time - self.last_homing_time >= self.homing_cooldown):
-            self.mp -= self.homing_cost
-            self.last_homing_time = current_time
-            self.reveal_timer = current_time + REVEAL_DURATION
-            return HomingBullet(*self.get_muzzle(walls), self.angle_rad)
-        return None
+    def plate(points, color):
+        points = [(x * w, y * h) for x, y in points]
+        pygame.draw.polygon(big, color, points)
+        pygame.draw.polygon(big, dark, points, 6)
+
+    for side in (0, 1):
+        flip = (lambda x: x) if side == 0 else (lambda x: 1 - x)
+        for top in (0.27, 0.46, 0.65):
+            plate([(flip(0.1), top + 0.02), (flip(0.22), top), (flip(0.22), top + 0.17), (flip(0.1), top + 0.15)], middle)
+            pygame.draw.circle(big, light, (flip(0.16) * w, (top + 0.085) * h), 0.016 * w)
+    plate([(0.12, 0.13), (0.5, 0.005), (0.88, 0.13), (0.88, 0.2), (0.5, 0.1), (0.12, 0.2)], light)
+    return pygame.transform.smoothscale(big, (width, height))

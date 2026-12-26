@@ -22,10 +22,13 @@ from storage import Storage
 
 GROUPS = {
     "TIẾNG BẮN": {"shot_player": "người chơi bắn thường", "shot_spread": "bắn chùm", "shot_homing": "đạn đuổi", "shot_tank": "tank địch",
-                  "shot_sniper": "sniper", "shot_boss": "boss"},
+                  "shot_sniper": "sniper", "shot_boss": "boss", "shot_heavy": "Thiết Giáp bắn thường", "shot_light": "Tốc Chiến bắn thường",
+                  "shot_marksman": "Xạ Thủ bắn thường", "shot_blast": "đạn nổ", "shot_pierce": "đạn xuyên", "shot_charge": "phát tích lực"},
     "VA CHẠM VÀ NỔ": {"hit_wall": "đạn trúng tường", "hit_enemy": "bắn trúng địch", "hurt": "mình bị trúng", "explosion": "nổ thường", "boss_explosion": "boss nổ"},
     "KỸ NĂNG VÀ VẬT PHẨM": {"dash": "lướt", "shield_on": "bật khiên", "shield_block": "khiên chặn đạn", "pickup_hp": "nhặt máu", "pickup_mp": "nhặt năng lượng",
-                            "pickup_star": "nhặt sao", "no_energy": "không đủ năng lượng"},
+                            "pickup_star": "nhặt sao", "no_energy": "không đủ năng lượng", "ram": "húc", "ram_hit": "húc trúng địch", "armor_on": "bật giáp",
+                            "repair": "sửa chữa", "stealth": "tàng hình", "rapid": "bắn nhanh", "mine_place": "thả mìn", "leap": "bật lùi", "trap": "đặt bẫy",
+                            "charge": "đang tích lực"},
     "CẢNH BÁO": {"sniper_aim": "sniper đang ngắm", "kamikaze_beep": "Kamikaze lao tới, dồn dần", "heartbeat": "sắp hết máu", "boss_appear": "boss xuất hiện",
                  "boss_charge": "boss tụ đòn"},
     "GIAO DIỆN": {"ui_hover": "di chuột vào nút", "ui_click": "bấm nút", "count_tick": "đếm ngược 3-2-1", "count_go": "hết đếm ngược", "wave_clear": "xong một đợt",

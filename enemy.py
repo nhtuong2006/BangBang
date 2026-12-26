@@ -21,6 +21,7 @@ class EnemyTank(BaseTank):
     RAMS = False # True: lao vào người chơi thay vì bắn
     HUNTS = False # True: luôn biết người chơi ở đâu (trừ khi họ nấp) và tự tìm chỗ bắn tới
     IMMOVABLE = False # True: xe khác không đẩy được
+    MAX_SLOW = 1 # Bẫy làm chậm được tối đa bao nhiêu phần tốc độ
     SCORE = SCORE_PER_KILL
 
     def __init__(self, x, y):
@@ -29,6 +30,10 @@ class EnemyTank(BaseTank):
         self.shoot_delay = DIFFICULTIES[DEFAULT_DIFFICULTY]["shoot_cooldown"]
         self.locked_angle = None # Khác None khi đang khóa hướng bắn (xe bắn tỉa)
         self.controller = None # Nguồn ra lệnh, Game sẽ gắn vào
+
+    def knock_back(self, angle, distance):
+        if not self.IMMOVABLE:
+            super().knock_back(angle, distance)
 
     def is_rooted(self):
         """Đang phải đứng yên, AI không được cho đi."""
@@ -156,6 +161,7 @@ class BossEnemy(EnemyTank):
     CAN_RETREAT = False
     HUNTS = True
     IMMOVABLE = True
+    MAX_SLOW = BOSS_MAX_SLOW
 
     def __init__(self, x, y):
         super().__init__(x, y)

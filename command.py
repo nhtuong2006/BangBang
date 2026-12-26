@@ -20,4 +20,5 @@ class Command:
     aim: Optional[float] = None     # Góc nòng súng (radian), None = giữ nguyên
     aim_distance: Optional[float] = None # Khoảng cách tới điểm ngắm, đạn không xuất hiện xa hơn điểm này
     fire: bool = False
-    skills: frozenset = frozenset()
+    skills: frozenset = frozenset() # Kỹ năng vừa bấm, hoặc phím giữ của các kỹ năng tự lặp lại
+    held: frozenset = frozenset()   # Kỹ năng mà phím của nó còn đang giữ, cho phát bắn tích lực

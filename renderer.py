@@ -8,9 +8,10 @@ import random
 import pygame
 import fx as effects
 import item as items
+import gadgets
 import hud
 from settings import *
-from assets import load_image, make_glow, make_shadow, shared_sprite
+from assets import Sprite, load_image, make_glow, make_shadow, shared_sprite
 from base_tank import visible_tanks
 from enemy import build_warning_layer
 
@@ -32,6 +33,7 @@ class Renderer:
         shared_sprite("vignette", build_vignette)
         shared_sprite("shield", build_shield)
         shared_sprite("aura", build_aura)
+        shared_sprite("armor", build_armor)
         shared_sprite("player ring", build_player_ring)
         for frame in range(len(EXPLOSION_GLOW)):
             for size in (EXPLOSION_SIZE, BIG_EXPLOSION_SIZE):
@@ -40,6 +42,7 @@ class Renderer:
         effects.prepare()
         hud.prepare()
         items.prepare()
+        gadgets.prepare()
         if self.shadow_walls is not walls:
             self.shadow_walls = walls
             self.wall_shadows = build_wall_shadows(walls)
@@ -73,6 +76,9 @@ class Renderer:
         for enemy in game.enemies:
             enemy.draw_ground_warning(screen, camera_x, camera_y)
 
+        for gadget in game.gadgets:
+            gadget.draw(screen, camera_x, camera_y)
+
         # 2. Bóng đổ xuống đất
         for image, rect in self.wall_shadows:
             if rect.colliderect(view):
@@ -105,12 +111,17 @@ class Renderer:
             bush.draw(screen, camera_x, camera_y)
         if player.hp > 0 and player.is_shielded:
             self.draw_shield(player.x - camera_x, player.y - camera_y, fx.time)
+        if player.hp > 0 and player.is_active("armor"):
+            self.draw_armor(player, camera_x, camera_y, fx.time)
+        if player.hp > 0 and player.get_charge() is not None:
+            self.draw_charge(player, game.walls, camera_x, camera_y, fx.time)
         for enemy in game.enemies: # Tia ngắm vẫn hiện khi địch nấp, để người chơi kịp né
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
         for bullet in game.player_bullets + game.enemy_bullets:
             self.add_glow(bullet.x - camera_x, bullet.y - camera_y, *bullet.GLOW)
             bullet.draw(screen, camera_x, camera_y)
         fx.draw_flashes(screen, camera_x, camera_y)
+        fx.draw_rings(screen, camera_x, camera_y)
         for explosion in game.explosions:
             self.add_glow(explosion.x - camera_x, explosion.y - camera_y, explosion.frames[0].get_width(),
                           explosion_glow_color(explosion.current_frame))
@@ -132,6 +143,22 @@ class Renderer:
         bubble = shared_sprite("shield", build_shield)
         bubble.set_alpha(int(225 + 30 * math.sin(time / 130)))
         self.screen.blit(bubble, bubble.get_rect(center=(round(x), round(y))))
+
+    def draw_armor(self, player, camera_x, camera_y, time):
+        """Bốn tấm thép xoay chậm quanh xe, nhấp nháy khi sắp hết."""
+        plates = shared_sprite("armor", build_armor)
+        ending = player.get_active_ratio("armor") < 0.2 and int(time / 90) % 2
+        plates.draw(self.screen, player.x - camera_x, player.y - camera_y, time * 0.06 % 360, 110 if ending else 235)
+
+    def draw_charge(self, player, walls, camera_x, camera_y, time):
+        """Quả cầu sáng lớn dần ở đầu nòng, đầy rồi thì rung."""
+        power = player.get_charge()
+        x, y = player.get_muzzle(walls)
+        x, y = x - camera_x, y - camera_y
+        radius = 4 + round(9 * power) + (round(1.5 * math.sin(time / 25)) if power == 1 else 0)
+        self.add_glow(x, y, 18 + 4 * round(9 * power), (60, 190, 215))
+        pygame.draw.circle(self.screen, (120, 230, 250), (x, y), radius)
+        pygame.draw.circle(self.screen, WHITE, (x, y), radius * 0.6)
 
     def draw_invincible_aura(self, x, y, time):
         """Quầng vàng nhấp nháy quanh xe."""
@@ -309,6 +336,25 @@ def build_shield():
     inner.center = center
     pygame.draw.arc(big, (255, 255, 255, 190), inner, math.radians(108), math.radians(162), 10)
     return pygame.transform.smoothscale(big, (size // 3, size // 3))
+
+
+def build_armor():
+    """Bốn tấm thép cong quanh xe."""
+    scale, radius = 3, SHIELD_RADIUS
+    size = (2 * radius + 8) * scale
+    big = pygame.Surface((size, size), pygame.SRCALPHA)
+
+    def arc(middle, spread, inner, outer):
+        steps = [middle - spread + 2 * spread * i / 12 for i in range(13)]
+        return [(size / 2 + math.cos(a) * r * scale, size / 2 + math.sin(a) * r * scale)
+                for angles, r in ((steps, outer), (steps[::-1], inner)) for a in angles]
+
+    for i in range(4):
+        middle = math.pi * i / 2
+        pygame.draw.polygon(big, (34, 40, 48, 235), arc(middle, 0.56, radius - 9, radius + 2))
+        pygame.draw.polygon(big, (150, 166, 180, 235), arc(middle, 0.53, radius - 7, radius))
+        pygame.draw.polygon(big, (232, 240, 246, 235), arc(middle, 0.53, radius - 3, radius))
+    return Sprite(pygame.transform.smoothscale(big, (size // scale, size // scale)))
 
 
 def build_player_ring():
