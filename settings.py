@@ -62,6 +62,7 @@ HOMING_RANGE = 400
 TOTAL_ENEMIES = 50
 MAX_ENEMIES_ON_MAP = 8
 ENEMY_SPAWN_INTERVAL = 2000
+MIN_SPAWN_DISTANCE = 500        # Địch sinh ra cách người chơi ít nhất chừng này
 SCORE_PER_KILL = 10
 
 ENEMY_SPEED = 1.0

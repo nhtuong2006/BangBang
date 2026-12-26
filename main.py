@@ -124,23 +124,24 @@ class Game:
                     self.game_state = "PLAYING"
 
     def spawn_enemy(self):
-        valid_position = False
-        while not valid_position:
-            random_x = random.randint(20, MAP_WIDTH - 20)
-            random_y = random.randint(20, MAP_HEIGHT - 20)
-            test_rect = pygame.Rect(random_x - 20, random_y - 20, 40, 40)
-            collision = False
-            for wall in self.walls:
-                if test_rect.colliderect(wall.rect):
-                    collision = True
-                    break
-            if not collision:
-                valid_position = True
-
+        # Chọn loại trước vì mỗi loại có kích thước khác nhau
         enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
         selected_enemy_class = random.choice(enemy_types)
-        self.enemies.append(selected_enemy_class(random_x, random_y))
+        x, y = self.find_spawn_position(selected_enemy_class.SIZE)
+        self.enemies.append(selected_enemy_class(x, y))
         self.enemies_spawned += 1
+
+    def find_spawn_position(self, size):
+        """Tìm chỗ trống nằm trọn trong map, không chạm tường và đủ xa người chơi."""
+        half_size = size // 2
+        while True:
+            x = random.randint(half_size, MAP_WIDTH - half_size)
+            y = random.randint(half_size, MAP_HEIGHT - half_size)
+            if math.hypot(x - self.player.x, y - self.player.y) < MIN_SPAWN_DISTANCE:
+                continue
+            rect = pygame.Rect(x - half_size, y - half_size, size, size)
+            if not any(rect.colliderect(wall.rect) for wall in self.walls):
+                return x, y
 
     def update(self, keys, dt):
         """Cập nhật một khung hình kéo dài dt mili giây."""

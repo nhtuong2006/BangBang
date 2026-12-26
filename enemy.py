@@ -12,6 +12,7 @@ class EnemyTank:
     SIZE = ENEMY_SIZE
     BODY_IMAGE = 'enemy_body.png'
     TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3) # (dài, rộng) theo SIZE
+    STOP_DISTANCE = 0 # Đứng lại để bắn khi cách người chơi dưới mức này
 
     def __init__(self, x, y):
         self.x = x
@@ -62,27 +63,31 @@ class EnemyTank:
         if self.is_avoiding:
             dx = math.cos(self.avoid_angle) * self.speed
             dy = math.sin(self.avoid_angle) * self.speed
+        elif math.hypot(player_x - self.x, player_y - self.y) < self.STOP_DISTANCE:
+            dx = 0
+            dy = 0
         else:
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
             dx = math.cos(angle_rad) * self.speed
             dy = math.sin(angle_rad) * self.speed
 
         half_size = self.size // 2
-        hit_wall = False 
+        hit_wall = False
+        old_x, old_y = self.x, self.y
 
-        self.x += dx
+        self.x = max(half_size, min(self.x + dx, MAP_WIDTH - half_size))
         rect_x = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
         for wall in walls:
             if rect_x.colliderect(wall.rect):
-                self.x -= dx
+                self.x = old_x
                 hit_wall = True
                 break
 
-        self.y += dy
+        self.y = max(half_size, min(self.y + dy, MAP_HEIGHT - half_size))
         rect_y = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
         for wall in walls:
             if rect_y.colliderect(wall.rect):
-                self.y -= dy
+                self.y = old_y
                 hit_wall = True
                 break
 
@@ -143,64 +148,7 @@ class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE
     BODY_IMAGE = 'sniper_body.png'
     TURRET_SCALE = (SNIPER_TURRET_LENGTH, 0.25)
-
-    # CẬP NHẬT: Thêm biến tracks_list vào hàm
-    def move_towards_player(self, player_x, player_y, walls, player_is_hidden, tracks_list):
-        current_time = game_clock.get_ticks()
-        if self.is_avoiding and current_time > self.avoid_timer:
-            self.is_avoiding = False 
-
-        if player_is_hidden and not self.is_avoiding:
-            self.is_avoiding = True
-            self.avoid_timer = current_time + 2000 
-            self.avoid_angle = random.uniform(0, 2 * math.pi)
-
-        dist = math.hypot(player_x - self.x, player_y - self.y)
-        
-        if self.is_avoiding:
-            dx = math.cos(self.avoid_angle) * self.speed
-            dy = math.sin(self.avoid_angle) * self.speed
-        else:
-            angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            if dist < SNIPER_STOP_DISTANCE and not player_is_hidden:
-                dx = 0
-                dy = 0
-            else:
-                dx = math.cos(angle_rad) * self.speed
-                dy = math.sin(angle_rad) * self.speed
-
-        half_size = self.size // 2
-        hit_wall = False 
-
-        self.x += dx
-        rect_x = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
-        for wall in walls:
-            if rect_x.colliderect(wall.rect):
-                self.x -= dx
-                hit_wall = True
-                break
-
-        self.y += dy
-        rect_y = pygame.Rect(self.x - half_size, self.y - half_size, self.size, self.size)
-        for wall in walls:
-            if rect_y.colliderect(wall.rect):
-                self.y -= dy
-                hit_wall = True
-                break
-
-        if hit_wall and not self.is_avoiding:
-            self.is_avoiding = True
-            self.avoid_timer = current_time + 1000 
-            self.avoid_angle = random.uniform(0, 2 * math.pi) 
-
-        # --- CẬP NHẬT: LOGIC TẠO VỆT BÁNH XE CHO ĐỊCH BẮN TỈA ---
-        if dx != 0 or dy != 0: 
-            dist_track = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
-            if dist_track >= self.track_distance and self.track_image:
-                move_angle_rad = math.atan2(dy, dx)
-                move_angle_deg = math.degrees(move_angle_rad)
-                tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
-                self.last_track_pos = (self.x, self.y)
+    STOP_DISTANCE = SNIPER_STOP_DISTANCE
 
     def shoot(self, player_x, player_y, player_is_hidden):
         if player_is_hidden: return None 
