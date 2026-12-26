@@ -46,6 +46,8 @@ BAR_WIDTH_RATIO = 0.72          # Chiều dài thanh máu so với size xe
 BAR_HEIGHT = 7
 HP_BAR_OFFSET = 18              # Thanh máu nằm trên mép xe chừng này
 MP_BAR_OFFSET = 9
+ITEM_BOB_HEIGHT = 3             # Vật phẩm nhấp nhô lên xuống chừng này
+ITEM_BLINK_TIME = 3000          # Nhấp nháy trong khoảng này trước khi biến mất
 ENERGY_WARNING_TIME = 900       # Dòng "Không đủ năng lượng" hiện bao lâu
 
 # ==========================================

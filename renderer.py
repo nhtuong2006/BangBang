@@ -7,6 +7,7 @@ import math
 import random
 import pygame
 import fx as effects
+import item as items
 import ui
 from settings import *
 from assets import load_image, make_glow, make_shadow, shared_sprite
@@ -33,6 +34,7 @@ class Renderer:
             make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
         effects.prepare()
         ui.prepare()
+        items.prepare()
         if self.shadow_walls is not walls:
             self.shadow_walls = walls
             self.wall_shadows = build_wall_shadows(walls)
@@ -76,7 +78,8 @@ class Renderer:
             if wall.rect.colliderect(view):
                 wall.draw(screen, camera_x, camera_y)
         for item in game.items:
-            self.add_glow(item.x - camera_x, item.y - camera_y, 34, ITEM_GLOW[item.item_type])
+            if not item.is_dimmed():
+                self.add_glow(item.x - camera_x, item.y - camera_y + item.get_bob(), 38, ITEM_GLOW[item.item_type])
             item.draw(screen, camera_x, camera_y)
         fx.draw_ghosts(screen, camera_x, camera_y)
         if player.hp > 0 and player.is_invincible:
