@@ -57,7 +57,7 @@ BODY_TURN_SPEED = 8             # Số độ thân xe xoay được tối đa m�
 
 # --- Đạn ---
 BULLET_RADIUS = 20
-BULLET_SPEED = 7                # Tốc độ rời nòng của mọi loại đạn
+BULLET_SPEED = 7                # Tốc độ rời nòng của đạn thường và đạn đuổi
 HOMING_BULLET_SPEED = 5         # Tốc độ khi đạn đuổi đã khóa mục tiêu
 HOMING_TURN_SPEED = 0.08        # Radian mỗi khung hình
 HOMING_RANGE = 400
@@ -85,6 +85,9 @@ SNIPER_SIZE = 80
 SNIPER_TURRET_LENGTH = 1.5
 SNIPER_MAX_HP = 40
 SNIPER_BULLET_DAMAGE = 20
+SNIPER_BULLET_SPEED = 12
+SNIPER_AIM_TIME = 600           # Tia ngắm hiện bấy lâu trước khi bắn
+SNIPER_LASER_LENGTH = 1000
 SNIPER_SIGHT_RANGE = 700
 SNIPER_ATTACK_RANGE = 700
 SNIPER_KEEP_DISTANCE = (450, 600)
@@ -93,6 +96,7 @@ KAMIKAZE_SIZE = 100
 KAMIKAZE_SPEED = 2.6            # Nhanh hơn người chơi: phải bắn hạ hoặc lướt để né
 KAMIKAZE_MAX_HP = 30
 KAMIKAZE_DAMAGE = 30
+KAMIKAZE_BOOST_SPEED = 3.2
 KAMIKAZE_BOOST_RANGE = 250      # Bắt đầu lao vào khi còn dưới khoảng này
 
 # --- AI ---

@@ -5,6 +5,7 @@ import pytest
 from command import Command
 from conftest import Keys
 from enemy import EnemyTank, SniperEnemy
+from game_clock import game_clock
 from settings import *
 from tank import Tank
 from wall import Wall
@@ -42,7 +43,13 @@ def test_player_bullet_starts_at_muzzle(screen, angle_deg):
 def test_enemy_bullet_starts_at_muzzle(screen, enemy_type, muzzle):
     enemy = enemy_type(1000, 1000)
     enemy.last_shot_time = float("-inf")
-    assert enemy.update(Command(aim=0, fire=True), [], [])[0].x == pytest.approx(1000 + muzzle)
+    fire = Command(aim=0, fire=True)
+    bullets = enemy.update(fire, [], [])
+    if enemy_type is SniperEnemy: # Phải hiện tia ngắm trước khi bắn
+        assert bullets == []
+        game_clock.tick(SNIPER_AIM_TIME)
+        bullets = enemy.update(fire, [], [])
+    assert bullets[0].x == pytest.approx(1000 + muzzle)
 
 
 @pytest.mark.parametrize("wall_thickness", [10, 80])

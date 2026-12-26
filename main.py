@@ -362,6 +362,7 @@ class Game:
             for wall in self.walls: wall.draw(screen, camera_x, camera_y)
             for bush in self.bushes: bush.draw(screen, camera_x, camera_y)
             for item in self.items: item.draw(screen, camera_x, camera_y)
+            for enemy in self.enemies: enemy.draw_warning(screen, camera_x, camera_y, self.walls)
             for enemy in self.enemies: enemy.draw(screen, camera_x, camera_y)
 
             if self.player.hp > 0: self.player.draw(screen, camera_x, camera_y)

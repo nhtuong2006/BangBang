@@ -5,7 +5,7 @@ của lớp tank trong enemy.py, nên thêm loại mới không cần sửa file
 """
 import math
 from dataclasses import dataclass
-from command import Command
+from command import BOOST, Command
 from effects import turn_towards
 from pathfinding import NavMap
 from settings import *
@@ -93,7 +93,8 @@ class BotBrain:
         self.watch_for_stuck(move, world)
         aim, fire = self.choose_aim(move, world)
         distance = math.hypot(world.player.x - self.tank.x, world.player.y - self.tank.y)
-        return Command(*move, aim=aim, aim_distance=distance if fire else None, fire=fire)
+        return Command(*move, aim=aim, aim_distance=distance if fire else None, fire=fire,
+                       skills=frozenset({BOOST}) if self.tank.RAMS and self.state == ATTACK else frozenset())
 
     def on_hit(self, bullet, now):
         """Bị bắn trúng khi chưa thấy ai: đi tìm ngược theo hướng đạn."""
@@ -132,8 +133,9 @@ class BotBrain:
     def can_attack(self, world):
         tank, player = self.tank, world.player
         dx, dy = player.x - tank.x, player.y - tank.y
-        return (math.hypot(dx, dy) <= tank.ATTACK_RANGE
-                and is_shot_clear(tank, player, math.atan2(dy, dx), world.walls))
+        if math.hypot(dx, dy) > tank.ATTACK_RANGE:
+            return False
+        return tank.RAMS or is_shot_clear(tank, player, math.atan2(dy, dx), world.walls)
 
     def start_search(self, point):
         self.state = SEARCH
@@ -226,6 +228,8 @@ class BotBrain:
 
     def strafe(self, world):
         """Đi ngang quanh người chơi, đồng thời giữ khoảng cách ưa thích của loại xe này."""
+        if self.tank.locked_angle is not None:
+            return (0, 0) # Đang ngắm bằng tia laser thì đứng yên
         if world.now >= self.next_strafe_flip:
             self.next_strafe_flip = world.now + self.rng.uniform(1200, 2500)
             self.strafe_side = -self.strafe_side
@@ -281,6 +285,9 @@ class BotBrain:
     def choose_aim(self, move, world):
         """Trả về (góc nòng súng, có bắn không). Nòng xoay dần chứ không quay ngay lập tức."""
         tank, player = self.tank, world.player
+        if tank.locked_angle is not None:
+            # Đã khóa hướng bắn: giữ lệnh bắn, chỉ hủy khi mất dấu hoặc vướng tường
+            return tank.locked_angle, self.state == ATTACK and is_shot_clear(tank, player, tank.locked_angle, world.walls)
         if tank.last_shot_time != self.aimed_shot:
             self.aimed_shot = tank.last_shot_time
             self.aim_error = self.roll_aim_error()

@@ -25,6 +25,7 @@ def muzzle_position(x, y, angle_rad, length, walls):
     return muzzle
 
 class Bullet:
+    SPEED = BULLET_SPEED
     IMAGE = 'bullet.png'
     IMAGE_SIZE = (BULLET_RADIUS * 3, BULLET_RADIUS * 2)
     FALLBACK_COLOR = YELLOW # Màu hình tròn dự phòng khi thiếu ảnh
@@ -32,7 +33,7 @@ class Bullet:
     def __init__(self, x, y, angle_rad):
         self.x = x
         self.y = y
-        self.speed = BULLET_SPEED
+        self.speed = self.SPEED
         self.radius = BULLET_RADIUS
 
         self.dx = math.cos(angle_rad) * self.speed
@@ -106,6 +107,7 @@ class HomingBullet(Bullet):
         self.y += self.dy
 
 class SniperBullet(Bullet):
+    SPEED = SNIPER_BULLET_SPEED
     IMAGE = 'bullet_sniper.png'
     IMAGE_SIZE = (BULLET_RADIUS * 6, BULLET_RADIUS * 2) # Đạn bắn tỉa thon và dài hơn
     FALLBACK_COLOR = (0, 255, 255)

@@ -10,6 +10,7 @@ DASH = "dash"
 SHIELD = "shield"
 SPREAD = "spread"
 HOMING = "homing"
+BOOST = "boost"
 
 
 @dataclass(frozen=True)
