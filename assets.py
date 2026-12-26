@@ -2,7 +2,7 @@
 import math
 import os
 import pygame
-from settings import SHADOW_ALPHA
+from settings import SHADOW_ALPHA, WHITE
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -131,16 +131,56 @@ def shared_sprite(key, create):
     return _sprites[key]
 
 
-def load_bullet_sprite(name, length):
-    """Cắt bỏ viền trong suốt rồi phóng theo chiều dài, giữ nguyên tỉ lệ. None nếu thiếu ảnh."""
+def recolor(image, ramp):
+    """Bản sao tô lại theo độ sáng: chỗ tối lấy màu đầu của ramp, chỗ sáng lấy màu cuối. Giữ nguyên độ trong suốt."""
+    result = image.copy()
+    for x in range(image.get_width()):
+        for y in range(image.get_height()):
+            r, g, b, alpha = image.get_at((x, y))
+            position = (0.3 * r + 0.59 * g + 0.11 * b) / 255 * (len(ramp) - 1)
+            i = min(int(position), len(ramp) - 2)
+            mixed = [int(c + (d - c) * (position - i)) for c, d in zip(ramp[i], ramp[i + 1])]
+            result.set_at((x, y), (*mixed, alpha))
+    return result
+
+
+def _load_cropped(name):
+    original = load_image(name)
+    return original.subsurface(original.get_bounding_rect()) if original else None
+
+
+def load_bullet_sprite(name, length, ramp):
+    """Cắt bỏ viền trong suốt, tô lại màu rồi phóng theo chiều dài, giữ nguyên tỉ lệ. None nếu thiếu ảnh."""
     def create():
-        original = load_image(name)
-        if original is None:
+        cropped = _load_cropped(name)
+        if cropped is None:
             return None
-        cropped = original.subsurface(original.get_bounding_rect())
         height = max(1, round(length * cropped.get_height() / cropped.get_width()))
-        return Sprite(pygame.transform.smoothscale(cropped, (length, height)))
-    return shared_sprite((name, length), create)
+        return Sprite(pygame.transform.smoothscale(recolor(cropped, ramp), (length, height)))
+    return shared_sprite(("bullet", name, length, ramp), create)
+
+
+def load_dart_sprite(name, size, outline, ramp, edge_color):
+    """Đạn có góc cạnh: ảnh đạn tô lại màu, cắt theo hình outline (tọa độ 0..1) và có viền tối dày."""
+    def create():
+        scale = 6
+        width, height = size[0] * scale, size[1] * scale
+        border = 9 # Bề rộng viền trên ảnh to
+        points = [(border / 2 + x * (width - border), border / 2 + y * (height - border)) for x, y in outline]
+
+        mask = pygame.Surface((width, height), pygame.SRCALPHA)
+        pygame.draw.polygon(mask, WHITE, points)
+        big = pygame.Surface((width, height), pygame.SRCALPHA)
+        big.fill(ramp[len(ramp) // 2])
+        cropped = _load_cropped(name)
+        if cropped:
+            big.blit(pygame.transform.smoothscale(recolor(cropped, ramp), (width, height)), (0, 0))
+        big.blit(mask, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+        for start, end in zip(points, points[1:] + points[:1]):
+            pygame.draw.line(big, edge_color, start, end, border)
+            pygame.draw.circle(big, edge_color, start, border / 2)
+        return Sprite(pygame.transform.smoothscale(big, size))
+    return shared_sprite(("dart", name, size), create)
 
 
 def clear_cache():

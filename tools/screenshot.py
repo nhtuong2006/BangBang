@@ -18,7 +18,7 @@ sys.stdout.reconfigure(encoding="utf-8") # Để in được tiếng Việt khi 
 
 import pygame
 
-from bullet import Bullet, HomingBullet, SniperBullet
+from bullet import Bullet, EnemyBullet, HomingBullet, SniperBullet
 from command import Command
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from item import Item
@@ -65,7 +65,7 @@ def build_scene():
     game.add_explosion(762, 433)
     advance(game, 180)
     game.fx.shot(player, Bullet(*player.get_muzzle([]), player.angle_rad))
-    game.fx.shot(game.enemies[1], Bullet(*game.enemies[1].get_muzzle([]), game.enemies[1].angle_rad))
+    game.fx.shot(game.enemies[1], EnemyBullet(*game.enemies[1].get_muzzle([]), game.enemies[1].angle_rad))
     game.fx.tank_hit(game.enemies[3])
     game.fx.wall_hit(Bullet(480, 600, -math.pi / 2), game.walls)
     advance(game, 30)

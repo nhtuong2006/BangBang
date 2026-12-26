@@ -3,14 +3,14 @@ import pygame
 from settings import *
 from game_clock import game_clock
 from base_tank import BaseTank
-from bullet import Bullet, SniperBullet
+from bullet import EnemyBullet, SniperBullet
 from command import BOOST
 from ui import ENEMY_HP_COLOR
 
 class EnemyTank(BaseTank):
     BODY_IMAGE = 'enemy_body.png'
     TURRET_IMAGE = 'enemy_turret.png'
-    BULLET_CLASS = Bullet
+    BULLET_CLASS = EnemyBullet
     # Tính cách của AI (xem ai.py)
     SIGHT_RANGE = ENEMY_SIGHT_RANGE
     ATTACK_RANGE = ENEMY_ATTACK_RANGE

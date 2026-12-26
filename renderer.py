@@ -31,6 +31,7 @@ class Renderer:
         shared_sprite("vignette", build_vignette)
         shared_sprite("shield", build_shield)
         shared_sprite("aura", build_aura)
+        shared_sprite("player ring", build_player_ring)
         for frame in range(len(EXPLOSION_GLOW)):
             make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
         effects.prepare()
@@ -81,6 +82,9 @@ class Renderer:
             if not item.is_dimmed():
                 self.add_glow(item.x - camera_x, item.y - camera_y + item.get_bob(), 38, ITEM_GLOW[item.item_type])
             item.draw(screen, camera_x, camera_y)
+        if player.hp > 0:
+            ring = shared_sprite("player ring", build_player_ring)
+            _blit_center(screen, ring, (round(player.x - camera_x), round(player.y - camera_y)))
         fx.draw_ghosts(screen, camera_x, camera_y)
         if player.hp > 0 and player.is_invincible:
             self.draw_invincible_aura(player.x - camera_x, player.y - camera_y, fx.time)
@@ -293,6 +297,18 @@ def build_shield():
     inner.center = center
     pygame.draw.arc(big, (255, 255, 255, 190), inner, math.radians(108), math.radians(162), 10)
     return pygame.transform.smoothscale(big, (size // 3, size // 3))
+
+
+def build_player_ring():
+    """Vòng sáng mảnh dưới xe người chơi: viền tối mỏng hai bên để nổi trên mọi nền."""
+    radius, scale = PLAYER_RING_RADIUS, 4
+    size = 2 * radius + 10
+    big = pygame.Surface((size * scale, size * scale), pygame.SRCALPHA)
+    center = (size * scale // 2,) * 2
+    pygame.draw.circle(big, (190, 240, 255, 26), center, radius * scale)
+    pygame.draw.circle(big, (10, 40, 50, 80), center, (radius + 2) * scale, 5 * scale)
+    pygame.draw.circle(big, (205, 246, 255, 215), center, (radius + 1) * scale, 2 * scale + 2)
+    return pygame.transform.smoothscale(big, (size, size))
 
 
 def build_aura():
