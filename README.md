@@ -110,6 +110,7 @@ menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
 hud.py: HUD trong trận (điểm, máu và năng lượng, kỹ năng, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm). Khung nào che xe thì tự mờ đi.
 ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, icon vẽ bằng code.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).
+game_loop.py: Bước thời gian cố định, để tốc độ game không phụ thuộc FPS của máy.
 player_input.py: Đổi bàn phím và chuột thành lệnh.
 ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
 waves.py: Các đợt địch và khoảng nghỉ giữa đợt. Thành phần từng đợt khai báo ở WAVES trong settings.py.

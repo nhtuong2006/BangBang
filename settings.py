@@ -8,7 +8,8 @@ MAP_HEIGHT = 1800
 
 FPS = 60
 GRID_SIZE = 40 # Cạnh một ô trên lưới tìm đường
-MAX_FRAME_TIME = 100 # Mili giây tối đa đồng hồ game được tăng trong một khung hình
+STEP = 1000 / FPS # Mỗi bước tính toán của trận đấu dài đúng chừng này mili giây
+MAX_CATCH_UP_STEPS = 5 # Một khung hình bù nhiều nhất mấy bước. Dưới 12 FPS thì game chậm lại thay vì treo
 
 # Định nghĩa màu sắc (RGB)
 BG_COLOR = (200, 220, 255)

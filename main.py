@@ -2,6 +2,7 @@ import pygame
 import sys
 import random
 import math
+import time
 from collections import Counter
 from settings import *
 from game_clock import game_clock
@@ -19,6 +20,7 @@ from ai import BotBrain, World
 from pathfinding import NavMap
 from waves import Waves
 from player_input import PlayerInput
+from game_loop import FixedStep, run_steps
 from renderer import Renderer
 from assets import load_image
 from icon import build_icon
@@ -658,24 +660,25 @@ def main():
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED) # SCALED: F11 phóng to đúng tỉ lệ, chuột tự đổi tọa độ
     pygame.display.set_icon(build_icon()) # Sau set_mode: nạp ảnh cần có cửa sổ
     pygame.display.set_caption("Bang Bang 2D")
-    clock = pygame.time.Clock()
 
     game = Game(screen, storage=Storage(get_save_path()))
     game.audio.open()
     game.renderer.prepare(game.walls)
     game.menu.prepare()
     player_input = PlayerInput()
-    dt = 0
+    stepper, last = FixedStep(), time.perf_counter()
     while game.running:
         for event in pygame.event.get():
             game.handle_event(event)
             if game.game_state == "PLAYING":
                 player_input.handle_event(event)
-        game.update(player_input.get_command(game.player, game.get_camera()), dt)
+        now = time.perf_counter()
+        run_steps(game, player_input, stepper, (now - last) * 1000)
+        last = now
         game.draw()
         pygame.display.flip()
-        # Chặn trên để kéo cửa sổ (vòng lặp bị treo) không làm thời gian game nhảy vọt
-        dt = min(clock.tick(FPS), MAX_FRAME_TIME)
+        # Nghỉ tới đúng lúc có bước kế tiếp: giữa hai bước không có gì mới để vẽ
+        pygame.time.wait(stepper.get_wait((time.perf_counter() - now) * 1000))
 
     pygame.quit()
     sys.exit()
