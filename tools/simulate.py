@@ -1,6 +1,7 @@
 """Chạy giả lập nhiều trận không màn hình rồi báo cáo độ khó và chất lượng AI.
 
     python tools/simulate.py [số trận mỗi độ khó, mặc định 20] [seed đầu tiên]
+    python tools/simulate.py tanks [số trận mỗi tank, mặc định 30] [độ khó, mặc định Vừa]     so sánh các tank
 
 Người chơi giả biết né đạn, giữ khoảng cách, dùng kỹ năng, nhặt vật phẩm và chết thật. Nó phản xạ
 chậm và ngắm lệch như người, nhưng không phải người: hãy dùng để so sánh các mức với nhau và so
@@ -28,6 +29,8 @@ from enemy import BossEnemy, KamikazeEnemy
 from game_clock import game_clock
 from main import Game
 from settings import *
+from tank import Tank
+from tanks import TANK_TYPES
 
 FRAME = 1000 / FPS
 MATCH_LIMIT = 15 * 60 * 1000 # Trận dài hơn mức này thì dừng và tính là chưa xong
@@ -44,6 +47,8 @@ class FakePlayer:
     AIM_ERROR = 0.17
     KEEP_DISTANCE = 260
     FIRE_RANGE = 480
+    AIMED_SKILLS = {SPREAD, HOMING} # Chỉ dùng khi có mục tiêu để ngắm
+    held = frozenset()
     DIRECTIONS = [(0, 0)] + [(math.cos(math.pi * i / 4), math.sin(math.pi * i / 4)) for i in range(8)]
 
     def __init__(self, rng):
@@ -75,11 +80,14 @@ class FakePlayer:
         targets = [e for e in self.on_screen if e.hp > 0 and now - self.noticed[e] >= self.TARGET_REACTION and self.distance(player, e) < self.FIRE_RANGE
                    and not any(w.rect.clipline((player.x, player.y), (e.x, e.y)) for w in game.walls)]
         if not targets:
-            return Command(*self.move, skills=skills - {SPREAD, HOMING})
+            return Command(*self.move, skills=skills - self.AIMED_SKILLS, held=self.held)
         target = min(targets, key=lambda e: self.distance(player, e) - (150 if isinstance(e, KamikazeEnemy) else 0))
         x, y = player.get_turret_pivot()
         aim = math.atan2(target.y - y, target.x - x) + self.aim_error
-        return Command(*self.move, aim=aim, fire=True, skills=skills)
+        return Command(*self.move, aim=aim, fire=self.wants_fire(game), skills=skills, held=self.held)
+
+    def wants_fire(self, game):
+        return True
 
     @staticmethod
     def distance(a, b):
@@ -129,7 +137,7 @@ class FakePlayer:
         """Hướng tới vật phẩm cần nhặt, không thì tới địch gần nhất, không thì đi thăm dò."""
         player = game.player
         needed = [item for item in game.items if item.item_type == "STAR" or self.distance(item, player) < 60
-                  or (item.item_type == "HP" and player.hp < 75) or (item.item_type == "MP" and player.mp < 60)]
+                  or (item.item_type == "HP" and player.hp < 0.75 * player.max_hp) or (item.item_type == "MP" and player.mp < 60)]
         if needed:
             goal = min(needed, key=lambda item: self.distance(item, player))
         elif self.on_screen:
@@ -175,6 +183,85 @@ class FakePlayer:
         return frozenset(skills)
 
 
+class HeavyPlayer(FakePlayer):
+    """Lì đòn: áp sát, húc, bật giáp khi sắp dính đạn, lúc rảnh thì sửa xe."""
+    KEEP_DISTANCE = 200
+    AIMED_SKILLS = {"ram", "blast"}
+
+    def choose_skills(self, game):
+        player, skills = game.player, set()
+        near = [e for e in self.on_screen if self.distance(e, player) < 190 + e.size / 2]
+        close = [e for e in self.on_screen if self.distance(e, player) < 380]
+        hit = self.time_to_hit(player, self.move, self.threats)
+        if hit < 30 and (len(self.threats) >= 2 or player.hp < 0.6 * player.max_hp):
+            skills.add("armor")
+        if any(not isinstance(e, BossEnemy) for e in near):
+            skills.add("ram")
+        if player.hp < player.max_hp - REPAIR_AMOUNT and hit == math.inf:
+            skills.add("repair")
+        elif close and player.mp >= player.get_cost("armor") + player.get_cost("blast"):
+            skills.add("blast")
+        return frozenset(skills)
+
+
+class ScoutPlayer(FakePlayer):
+    """Chạy vòng ngoài: lướt né đạn, rải mìn trước mặt địch, ẩn thân rút lui khi yếu máu."""
+    KEEP_DISTANCE = 270
+    AIMED_SKILLS = {"rapid"}
+
+    def wants_fire(self, game):
+        # Đã ẩn thân thì nín bắn, trừ khi Kamikaze tới sát
+        return not game.player.is_active("stealth") or any(isinstance(e, KamikazeEnemy) and self.distance(e, game.player) < 200 for e in self.on_screen)
+
+    def choose_skills(self, game):
+        player, skills = game.player, set()
+        rammers = [e for e in self.on_screen if isinstance(e, KamikazeEnemy) and self.distance(e, player) < 190]
+        close = [e for e in self.on_screen if self.distance(e, player) < 380]
+        hit = self.time_to_hit(player, self.move, self.threats)
+        if (hit < 24 or rammers) and self.move != (0, 0) and not player.is_dashing and "dash2" not in player.last_command.skills:
+            skills.add("dash2")
+        if player.hp < 0.45 * player.max_hp and len(close) >= 2:
+            skills.add("stealth")
+        elif close and player.mp >= 50:
+            skills.add("rapid")
+        if rammers or (any(self.distance(e, player) < 230 for e in close) and player.mp >= 60):
+            skills.add("mine")
+        return frozenset(skills)
+
+
+class MarksmanPlayer(FakePlayer):
+    """Giữ khoảng cách: bật lùi khi bị áp sát, đặt bẫy chặn đường, tích lực lúc không bị nhắm bắn."""
+    KEEP_DISTANCE = 330
+    AIMED_SKILLS = {"pierce", "charge"}
+
+    def leap_dodges(self, game, hit):
+        """Sắp dính đạn mà nhảy ngược hướng nòng thì thoát, và chỗ đáp không vướng tường."""
+        player = game.player
+        away = (-math.cos(player.angle_rad), -math.sin(player.angle_rad))
+        pace = LEAP_DISTANCE / (LEAP_DURATION * FPS / 1000) / player.speed
+        return (hit < 24 and self.time_to_hit(player, (away[0] * pace, away[1] * pace), self.threats) > 40
+                and game.nav.grid(player.size).is_free(player.x + away[0] * LEAP_DISTANCE, player.y + away[1] * LEAP_DISTANCE))
+
+    def choose_skills(self, game):
+        player, skills = game.player, set()
+        rammers = [e for e in self.on_screen if isinstance(e, KamikazeEnemy)]
+        close = [e for e in self.on_screen if self.distance(e, player) < 440]
+        hit = self.time_to_hit(player, self.move, self.threats)
+        self.held = frozenset({"charge"}) if (player.get_charge() or 0) < 1 else frozenset()
+        if any(self.distance(e, player) < 200 for e in self.on_screen) or self.leap_dodges(game, hit):
+            skills.add("leap")
+        if any(self.distance(e, player) < 300 for e in rammers) or (sum(self.distance(e, player) < 260 for e in close) >= 2 and player.mp >= 45):
+            skills.add("trap")
+        if close and player.mp >= 50:
+            skills.add("pierce")
+        if close and player.mp >= 45 and hit == math.inf and not any(self.distance(e, player) < 300 for e in rammers):
+            skills.add("charge")
+        return frozenset(skills)
+
+
+PLAYERS = {"balanced": FakePlayer, "heavy": HeavyPlayer, "scout": ScoutPlayer, "marksman": MarksmanPlayer}
+
+
 def path_is_blocked(bullet, player, walls):
     """Cho viên đạn bay thử tới chỗ người chơi, xem có đụng tường trước không."""
     ghost = copy.copy(bullet)
@@ -205,26 +292,30 @@ class StillnessWatch:
             self.cases.append((type(bot).__name__, bot.controller.state, int(bot.x), int(bot.y)))
 
 
-def new_game(seed, difficulty):
+def new_game(seed, difficulty, tank=DEFAULT_TANK):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     random.seed(seed)
     game = Game(screen, random.Random(seed))
     game.difficulty = difficulty
+    if tank != game.tank:
+        game.tank = tank
+        game.player = Tank(game.player.x, game.player.y, tank)
     game.game_state = "PLAYING"
     game.update(Command(), FRAME)
     return game
 
 
 def play(job):
-    seed, difficulty = job
-    game = new_game(seed, difficulty)
-    fake = FakePlayer(random.Random(seed + 1000))
+    seed, difficulty, tank = job
+    game = new_game(seed, difficulty, tank)
+    fake = PLAYERS.get(tank, FakePlayer)(random.Random(seed + 1000))
     stats = collections.Counter()
     stuck, wander = StillnessWatch(20, STUCK_LIMIT), StillnessWatch(60, WANDER_LIMIT)
     keep_alive = [] # Giữ tham chiếu để id() không bị dùng lại
     known = set()
     now = 0
+    game.audio.skill_used = lambda skill: stats.update({"skill " + skill: 1})
     while game.game_state == "PLAYING" and now < MATCH_LIMIT:
         before = {id(b) for b in game.enemy_bullets}
         camera = pygame.Rect(*game.get_camera(), WIDTH, HEIGHT) # Khung nhìn lúc địch quyết định bắn
@@ -297,7 +388,31 @@ def damage_report(stats):
     return ", ".join(f"{KIND_NAMES[kind]} {share(amount, sum(amounts.values()))}" for kind, amount in amounts.items())
 
 
+def compare_tanks(matches=30, difficulty=DEFAULT_DIFFICULTY):
+    """Cùng một loạt seed cho mọi tank. Mục tiêu: tỉ lệ thắng lệch Cân Bằng không quá 20 điểm phần trăm."""
+    results = {tank: collections.Counter() for tank in TANK_TYPES}
+    jobs = [(seed, difficulty, tank) for seed in range(matches) for tank in TANK_TYPES]
+    stuck = 0
+    with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
+        for (_, _, tank), (_, _, stats, stuck_cases, _) in zip(jobs, pool.map(play, jobs)):
+            results[tank] += stats
+            stuck += len(stuck_cases)
+    base = results[DEFAULT_TANK]["won"] / matches
+    print(f"{matches} trận mỗi tank, mức {difficulty}:")
+    for tank, total in results.items():
+        minutes, won = total["seconds"] / 60, total["won"] / matches
+        damage = sum(v for k, v in total.items() if k.startswith("damage "))
+        print(f"  {TANK_TYPES[tank].name:11} thắng {won:4.0%} (lệch {100 * (won - base):+3.0f})  đợt {total['wave'] / matches:.1f}  "
+              f"hạ {total['killed'] / minutes:4.1f} địch/phút  {minutes / matches:.1f} phút/trận  "
+              f"mất {damage / minutes / TANK_TYPES[tank].hp:4.0%} thanh máu/phút  chưa xong {total['unfinished']}")
+        print("              kỹ năng mỗi phút: " + ", ".join(
+            f"{skill.label} {total['skill ' + skill.skill] / minutes:.1f}" for skill in TANK_TYPES[tank].skills))
+    print(f"  Bot kẹt: {stuck}")
+
+
 def main():
+    if sys.argv[1:2] == ["tanks"]:
+        return compare_tanks(int(sys.argv[2]) if len(sys.argv) > 2 else 30, sys.argv[3] if len(sys.argv) > 3 else DEFAULT_DIFFICULTY)
     matches = int(sys.argv[1]) if len(sys.argv) > 1 else 20
     first_seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
 
@@ -308,7 +423,7 @@ def main():
 
     levels = {name: collections.Counter() for name in DIFFICULTIES}
     stuck, wander = [], []
-    jobs = [(seed, name) for name in DIFFICULTIES for seed in range(first_seed, first_seed + matches)]
+    jobs = [(seed, name, DEFAULT_TANK) for name in DIFFICULTIES for seed in range(first_seed, first_seed + matches)]
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
         for difficulty, seed, stats, stuck_cases, wander_cases in pool.map(play, jobs):
             levels[difficulty] += stats

@@ -2,15 +2,17 @@
 Một tựa game bắn xe tank 2D lấy cảm hứng từ siêu phẩm Bang Bang (Sixcube), được xây dựng hoàn toàn bằng thư viện Pygame. Game bao gồm hệ thống kỹ năng đa dạng, AI kẻ địch thông minh và cơ chế chiến thuật ẩn nấp trong bụi cỏ.
 
 🌟 Tính năng nổi bật
-Hệ thống Kỹ năng (Skills):
+Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Space, E, Q và chuột phải:
 
-🚀 Lướt (Dash): Tăng tốc độ di chuyển tức thời để né đạn (Phím Space).
+⚖️ Cân Bằng (100 máu): Lướt né đạn, Khiên chặn mọi sát thương, bắn Chùm 3 viên, đạn Đuổi tự bẻ lái.
 
-🛡️ Khiên (Shield): Chặn hoàn toàn sát thương từ kẻ địch trong thời gian ngắn (Phím E).
+🛡️ Thiết Giáp (140 máu, chậm, đạn đau nhưng bắn chậm): Húc đẩy lùi địch, Giáp giảm 60% sát thương, Đạn nổ lan, Sửa chữa hồi máu dần.
 
-☄️ Bắn chùm (Spread Shot): Xả 3 viên đạn cùng lúc theo hình quạt (Phím Q).
+⚡ Tốc Chiến (80 máu, nhanh, bắn dồn dập nhưng nhẹ): Lướt x2 trữ được hai lần, Ẩn thân (bắn là lộ), Bắn dồn gấp đôi tốc độ, thả Mìn.
 
-🎯 Đạn đuổi (Homing Missile): Tự động tìm mục tiêu và bẻ lái tấn công kẻ địch gần nhất (Chuột phải).
+🎯 Xạ Thủ (100 máu, đạn nhanh và đau): Bật lùi ngược hướng con trỏ, Bẫy làm chậm, đạn Xuyên mọi địch trên đường bay, Tích lực (giữ chuột phải rồi thả).
+
+Boss không bị đẩy lùi và chỉ chậm đi tối đa 30%.
 
 Cơ chế Chiến thuật:
 
@@ -61,10 +63,10 @@ Hành động |	Phím điều khiển
 Di chuyển |	W, A, S, D hoặc các phím mũi tên
 Ngắm bắn | Di chuyển chuột
 Bắn đạn thường |	Chuột trái (Left Click), giữ để bắn liên tục
-Kỹ năng Đạn đuổi |	Chuột phải (Right Click)
-Kỹ năng Lướt |	Space
-Kỹ năng Khiên |	E
-Kỹ năng Bắn chùm |	Q
+Kỹ năng 1 (Lướt / Húc / Lướt x2 / Bật lùi) |	Space
+Kỹ năng 2 (Khiên / Giáp / Ẩn thân / Bẫy) |	E
+Kỹ năng 3 (Chùm / Đạn nổ / Bắn dồn / Xuyên) |	Q
+Kỹ năng 4 (Đuổi / Sửa / Mìn / Tích lực) |	Chuột phải (Right Click)
 Tạm dừng game |	ESC
 Bắt đầu/Chơi lại |	ENTER / R
 Về menu (khi tạm dừng hoặc hết trận) |	Q
@@ -91,6 +93,10 @@ Chạy game:
 Bash
 python main.py
 
+Chọn tank (tạm thời, tới khi có màn chọn tank): thêm số 1-4 theo thứ tự Cân Bằng, Thiết Giáp, Tốc Chiến, Xạ Thủ:
+Bash
+python main.py 2
+
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game.
 menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
@@ -108,6 +114,8 @@ audio.py: Âm thanh. Game báo sự kiện giống như với fx.py; lớp này 
 storage.py: Lưu cài đặt và kỷ lục vào thư mục người dùng.
 sounds/: Các file .wav do tools/make_sounds.py tạo ra, không tải từ đâu về.
 tank.py: Xe của người chơi và các kỹ năng.
+tanks.py: Đọc bảng TANKS trong settings.py. Thêm tank mới từ các kỹ năng có sẵn chỉ cần thêm một mục vào TANKS; kỹ năng hoàn toàn mới thì viết thêm trong tank.py.
+gadgets.py: Mìn và bẫy đặt trên đất.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
@@ -125,6 +133,10 @@ python -m pytest
 Chạy giả lập 20 trận mỗi độ khó với người chơi giả để kiểm tra cân bằng và AI (tỉ lệ thắng, đợt đạt được, sát thương theo loại địch, số bot kẹt, FPS):
 Bash
 python tools/simulate.py 20
+
+So sánh bốn tank với cùng một loạt trận (số trận mỗi tank, độ khó). Người chơi giả biết dùng kỹ năng của từng tank:
+Bash
+python tools/simulate.py tanks 30 Vừa
 
 Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss...):
 Bash
