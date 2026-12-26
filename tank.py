@@ -103,11 +103,17 @@ class Tank:
         self.update_skills(keys)
         dx = 0
         dy = 0
-        if keys[pygame.K_a] or keys[pygame.K_LEFT]: dx -= self.speed
-        if keys[pygame.K_d] or keys[pygame.K_RIGHT]: dx += self.speed
-        if keys[pygame.K_w] or keys[pygame.K_UP]: dy -= self.speed
-        if keys[pygame.K_s] or keys[pygame.K_DOWN]: dy += self.speed
-        
+        if keys[pygame.K_a] or keys[pygame.K_LEFT]: dx -= 1
+        if keys[pygame.K_d] or keys[pygame.K_RIGHT]: dx += 1
+        if keys[pygame.K_w] or keys[pygame.K_UP]: dy -= 1
+        if keys[pygame.K_s] or keys[pygame.K_DOWN]: dy += 1
+
+        # Chuẩn hóa để đi chéo không nhanh hơn đi thẳng
+        length = math.hypot(dx, dy)
+        if length > 0:
+            dx = dx / length * self.speed
+            dy = dy / length * self.speed
+
         half_size = self.size // 2
 
         self.x += dx
