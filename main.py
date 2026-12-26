@@ -134,6 +134,22 @@ class Game:
             if not any(rect.colliderect(wall.rect) for wall in self.walls):
                 return x, y
 
+    def separate_enemies(self):
+        """Đẩy nhẹ các xe địch đang đè lên nhau ra xa."""
+        for i, a in enumerate(self.enemies):
+            for b in self.enemies[i + 1:]:
+                dx, dy = b.x - a.x, b.y - a.y
+                distance = math.hypot(dx, dy)
+                overlap = (a.size + b.size) / 2 * ENEMY_SPACING - distance
+                if overlap <= 0:
+                    continue
+                # Đẩy hơi lệch sang bên để hai xe đi ngược chiều lách qua nhau thay vì húc nhau mãi
+                angle = math.atan2(dy, dx) + math.radians(30)
+                force = min(ENEMY_PUSH_SPEED, overlap / 2)
+                push_x, push_y = math.cos(angle) * force, math.sin(angle) * force
+                a.push(-push_x, -push_y, self.walls)
+                b.push(push_x, push_y, self.walls)
+
     def update(self, command, dt):
         """Cập nhật một khung hình kéo dài dt mili giây. command: lệnh của người chơi."""
         # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
@@ -213,6 +229,8 @@ class Game:
                     self.damage_player(KAMIKAZE_DAMAGE)
                     self.enemies.remove(enemy)
                     self.enemies_killed += 1
+
+        self.separate_enemies()
 
         for bullet in self.player_bullets[:]:
             if isinstance(bullet, HomingBullet):

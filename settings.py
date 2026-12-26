@@ -7,6 +7,7 @@ MAP_WIDTH = 2400
 MAP_HEIGHT = 1800
 
 FPS = 60
+GRID_SIZE = 40 # Cạnh một ô trên lưới tìm đường
 MAX_FRAME_TIME = 100 # Mili giây tối đa đồng hồ game được tăng trong một khung hình
 
 # Định nghĩa màu sắc (RGB)
@@ -67,6 +68,8 @@ MAX_ENEMIES_ON_MAP = 8
 ENEMY_SPAWN_INTERVAL = 2000
 MIN_SPAWN_DISTANCE = 500        # Địch sinh ra cách người chơi ít nhất chừng này
 SCORE_PER_KILL = 10
+ENEMY_SPACING = 0.8             # Khoảng cách tối thiểu giữa hai xe địch, theo size trung bình
+ENEMY_PUSH_SPEED = 0.7          # Lực đẩy tối đa mỗi khung hình khi hai xe đè lên nhau
 
 ENEMY_SPEED = 1.0
 ENEMY_SIZE = 100
