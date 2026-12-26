@@ -18,6 +18,7 @@ from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
 from ui import Hud
+from menu import Menu
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
@@ -60,12 +61,9 @@ class Game:
         self.renderer = Renderer(screen)
         self.fx = Effects()
         self.hud = Hud()
+        self.menu = Menu(self)
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
-        self.font = pygame.font.SysFont('tahoma', 36)
-        self.large_font = pygame.font.SysFont('tahoma', 80, bold=True)
-        self.small_font = pygame.font.SysFont('tahoma', 24)
-        self.title_font = pygame.font.SysFont('tahoma', 100, bold=True) # Font siêu to cho tên game
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
         self.explosion_frames = [load_image(f'explosion{i}.png', (EXPLOSION_SIZE, EXPLOSION_SIZE)) for i in range(1, 9)]
@@ -83,6 +81,7 @@ class Game:
         game_clock.reset()
         self.next_spawn_time = ENEMY_SPAWN_INTERVAL
         self.score = 0
+        self.end_time = 0 # Đã hết trận được bao lâu
         self.enemies_spawned = 0
         self.enemies_killed = 0
         self.player = Tank(1000, 1000)
@@ -95,21 +94,38 @@ class Game:
         self.fx.clear()
         self.hud.clear()
 
+    # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
+    def start(self):
+        self.reset()
+        self.game_state = "PLAYING"
+
+    def resume(self):
+        self.game_state = "PLAYING"
+
+    def go_to_menu(self):
+        self.game_state = "START_MENU"
+
+    def quit(self):
+        self.running = False
+
+    def set_difficulty(self, name):
+        self.difficulty = name
+
     def handle_event(self, event):
         if event.type == pygame.QUIT:
-            self.running = False
+            self.quit()
+        self.menu.handle_event(event)
 
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
         if self.game_state == "START_MENU":
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_RETURN: # Nhấn ENTER để vào chơi
-                    self.reset()
-                    self.game_state = "PLAYING"
+                    self.start()
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
-                    self.running = False
+                    self.quit()
                 for name, keys in zip(DIFFICULTIES, DIFFICULTY_KEYS):
                     if event.key in keys:
-                        self.difficulty = name
+                        self.set_difficulty(name)
 
         # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
         elif self.game_state == "PLAYING":
@@ -121,18 +137,17 @@ class Game:
         elif self.game_state == "PAUSED":
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE or event.key == pygame.K_c:
-                    self.game_state = "PLAYING" # Trở lại chơi
+                    self.resume() # Trở lại chơi
                 elif event.key == pygame.K_q:
-                    self.game_state = "START_MENU" # Thoát ra Menu chính
+                    self.go_to_menu()
 
         # 4. XỬ LÝ SỰ KIỆN: KHI GAME OVER HOẶC CHIẾN THẮNG
         elif self.game_state in ["GAME_OVER", "VICTORY"]:
             if event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
-                    self.game_state = "START_MENU" # Đổi lại thành ra Menu chính thay vì thoát hẳn
+                    self.go_to_menu()
                 elif event.key == pygame.K_r:
-                    self.reset()
-                    self.game_state = "PLAYING"
+                    self.start()
 
     def spawn_enemy(self):
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
@@ -181,6 +196,8 @@ class Game:
         if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
             self.update_explosions(dt)
             self.fx.update(dt)
+        if self.game_state in ["GAME_OVER", "VICTORY"]:
+            self.end_time += dt
         if self.game_state == "PLAYING":
             game_clock.tick(dt)
             self.update_playing(command)
@@ -351,71 +368,11 @@ class Game:
         return camera_x, camera_y
 
     def draw(self):
-        screen = self.screen
-        if self.game_state == "START_MENU":
-            # Vẽ màn hình Menu chính
-            screen.fill((30, 40, 50)) # Nền màu xanh đen mờ ảo
-            title_text = self.title_font.render("BANG BANG 2D", True, YELLOW)
-            title_rect = title_text.get_rect(center=(WIDTH // 2, HEIGHT // 3))
-            screen.blit(title_text, title_rect)
-
-            start_text = self.font.render("Nhấn [ENTER] để Bắt đầu", True, WHITE)
-            start_rect = start_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-            screen.blit(start_text, start_rect)
-
-            quit_text = self.small_font.render("Nhấn [ESC] hoặc [Q] để Thoát", True, GRAY)
-            quit_rect = quit_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 100))
-            screen.blit(quit_text, quit_rect)
-
-            # Ba mức độ khó nằm ngang, mức đang chọn được tô vàng và đóng khung
-            for i, name in enumerate(DIFFICULTIES):
-                selected = name == self.difficulty
-                text = self.small_font.render(f"[{i + 1}] {name}", True, YELLOW if selected else GRAY)
-                rect = text.get_rect(center=(WIDTH // 2 + (i - 1) * 140, HEIGHT // 2 + 170))
-                screen.blit(text, rect)
-                if selected:
-                    pygame.draw.rect(screen, YELLOW, rect.inflate(24, 14), 2)
-
-        else:
+        if self.game_state != "START_MENU":
             self.renderer.draw(self)
-
             if self.game_state in ["PLAYING", "PAUSED"]:
-                self.hud.draw(screen, self)
-
-            # ==========================================
-            # VẼ LỚP PHỦ MENU CHỒNG LÊN TRÊN CÙNG
-            # ==========================================
-            if self.game_state == "PAUSED":
-                overlay = pygame.Surface((WIDTH, HEIGHT))
-                overlay.set_alpha(150)
-                overlay.fill(BLACK)
-                screen.blit(overlay, (0, 0))
-
-                pause_text = self.large_font.render("TẠM DỪNG", True, WHITE)
-                pause_rect = pause_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 50))
-                screen.blit(pause_text, pause_rect)
-
-                instruction_text = self.small_font.render("Nhấn [ESC] để Tiếp tục  |  Nhấn [Q] về Menu", True, (255, 255, 255))
-                instruction_rect = instruction_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-                screen.blit(instruction_text, instruction_rect)
-
-            elif self.game_state in ["GAME_OVER", "VICTORY"]:
-                overlay = pygame.Surface((WIDTH, HEIGHT))
-                overlay.set_alpha(150)
-                overlay.fill(BLACK)
-                screen.blit(overlay, (0, 0))
-
-                if self.game_state == "GAME_OVER":
-                    main_text = self.large_font.render("GAME OVER", True, RED)
-                else:
-                    main_text = self.large_font.render("CHIẾN THẮNG!", True, YELLOW)
-
-                main_rect = main_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 50))
-                screen.blit(main_text, main_rect)
-
-                instruction_text = self.small_font.render("Nhấn [R] để Chơi lại  |  Nhấn [Q] về Menu", True, (255, 255, 255))
-                instruction_rect = instruction_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
-                screen.blit(instruction_text, instruction_rect)
+                self.hud.draw(self.screen, self)
+        self.menu.draw(self.screen) # Menu chính, hoặc bảng tạm dừng / thắng thua đè lên trận đấu
 
 
 def main():
