@@ -3,7 +3,7 @@ import math
 import random
 from settings import *
 from game_clock import game_clock
-from bullet import Bullet, SniperBullet
+from bullet import Bullet, SniperBullet, muzzle_position
 from assets import load_image
 from effects import TrackMark, rotate_body, turn_towards
 
@@ -13,6 +13,7 @@ class EnemyTank:
     SPEED = ENEMY_SPEED
     BODY_IMAGE = 'enemy_body.png'
     TURRET_SCALE = (ENEMY_TURRET_LENGTH, 0.3) # (dài, rộng) theo SIZE
+    BULLET_CLASS = Bullet
     STOP_DISTANCE = 0 # Đứng lại để bắn khi cách người chơi dưới mức này
 
     def __init__(self, x, y):
@@ -108,14 +109,17 @@ class EnemyTank:
                 tracks_list.append(TrackMark(self.x, self.y, move_angle_deg, self.track_image))
                 self.last_track_pos = (self.x, self.y)
 
-    def shoot(self, player_x, player_y, player_is_hidden):
+    def shoot(self, player_x, player_y, player_is_hidden, walls=()):
         if player_is_hidden: return None 
         current_time = game_clock.get_ticks()
         if current_time - self.last_shot_time > self.shoot_delay:
             self.last_shot_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
             angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            return Bullet(self.x, self.y, angle_rad)
+            # Khi áp sát, đầu nòng có thể vượt quá người chơi: không để đạn xuất hiện ở phía sau họ
+            muzzle_length = min(self.size * self.TURRET_SCALE[0] / 2, math.hypot(player_x - self.x, player_y - self.y))
+            x, y = muzzle_position(self.x, self.y, angle_rad, muzzle_length, walls)
+            return self.BULLET_CLASS(x, y, angle_rad)
         return None
 
     def draw_health_bar(self, surface, offset_x, offset_y):
@@ -151,17 +155,8 @@ class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE
     BODY_IMAGE = 'sniper_body.png'
     TURRET_SCALE = (SNIPER_TURRET_LENGTH, 0.25)
+    BULLET_CLASS = SniperBullet
     STOP_DISTANCE = SNIPER_STOP_DISTANCE
-
-    def shoot(self, player_x, player_y, player_is_hidden):
-        if player_is_hidden: return None 
-        current_time = game_clock.get_ticks()
-        if current_time - self.last_shot_time > self.shoot_delay:
-            self.last_shot_time = current_time
-            self.reveal_timer = current_time + REVEAL_DURATION
-            angle_rad = math.atan2(player_y - self.y, player_x - self.x)
-            return SniperBullet(self.x, self.y, angle_rad)
-        return None
 
 class KamikazeEnemy(EnemyTank):
     SIZE = KAMIKAZE_SIZE
@@ -171,5 +166,5 @@ class KamikazeEnemy(EnemyTank):
     def load_turret(self):
         return pygame.Surface((0, 0), pygame.SRCALPHA) # Xe cảm tử không có nòng súng
 
-    def shoot(self, player_x, player_y, player_is_hidden):
+    def shoot(self, player_x, player_y, player_is_hidden, walls=()):
         return None

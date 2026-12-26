@@ -93,15 +93,14 @@ class Game:
         elif self.game_state == "PLAYING":
             if event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 1:
-                    new_bullet = self.player.shoot()
-                    if new_bullet: self.player_bullets.append(new_bullet)
+                    self.fire_normal()
                 elif event.button == 3:
-                    h_bullet = self.player.shoot_homing()
+                    h_bullet = self.player.shoot_homing(self.walls)
                     if h_bullet: self.player_bullets.append(h_bullet)
 
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_q:
-                    spread_bullets = self.player.shoot_spread()
+                    spread_bullets = self.player.shoot_spread(self.walls)
                     if spread_bullets: self.player_bullets.extend(spread_bullets)
                 elif event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
                     self.game_state = "PAUSED"
@@ -123,6 +122,10 @@ class Game:
                     self.reset()
                     self.game_state = "PLAYING"
 
+    def fire_normal(self):
+        new_bullet = self.player.shoot(self.walls)
+        if new_bullet: self.player_bullets.append(new_bullet)
+
     def spawn_enemy(self):
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
         enemy_types = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
@@ -143,14 +146,14 @@ class Game:
             if not any(rect.colliderect(wall.rect) for wall in self.walls):
                 return x, y
 
-    def update(self, keys, dt):
-        """Cập nhật một khung hình kéo dài dt mili giây."""
+    def update(self, keys, dt, firing=False):
+        """Cập nhật một khung hình kéo dài dt mili giây. firing: đang giữ chuột trái."""
         # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
         if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
             self.update_explosions(dt)
         if self.game_state == "PLAYING":
             game_clock.tick(dt)
-            self.update_playing(keys)
+            self.update_playing(keys, firing)
 
     def add_explosion(self, x, y):
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
@@ -171,8 +174,10 @@ class Game:
             if explosion.is_finished: # Nếu đã nổ xong 8 frame
                 self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
-    def update_playing(self, keys):
+    def update_playing(self, keys, firing):
         self.player.move(keys, self.walls, self.tracks)
+        if firing:
+            self.fire_normal() # Tốc độ bắn do hồi chiêu trong shoot() quyết định
 
         for track in self.tracks[:]:
             track.update()
@@ -210,7 +215,7 @@ class Game:
                     break
 
             enemy.move_towards_player(self.player.x, self.player.y, self.walls, is_actually_hidden, self.tracks)
-            new_bullet = enemy.shoot(self.player.x, self.player.y, is_actually_hidden)
+            new_bullet = enemy.shoot(self.player.x, self.player.y, is_actually_hidden, self.walls)
             if new_bullet:
                 self.enemy_bullets.append(new_bullet)
 
@@ -245,14 +250,7 @@ class Game:
                         self.enemies_killed += 1
                     break
 
-            if not hit_something:
-                bullet_rect = pygame.Rect(bullet.x - bullet.radius, bullet.y - bullet.radius, bullet.radius * 2, bullet.radius * 2)
-                for wall in self.walls:
-                    if bullet_rect.colliderect(wall.rect):
-                        hit_something = True
-                        break
-
-            if hit_something or (bullet.x < 0 or bullet.x > MAP_WIDTH or bullet.y < 0 or bullet.y > MAP_HEIGHT):
+            if hit_something or bullet.is_blocked(self.walls):
                 self.player_bullets.remove(bullet)
 
         for item in self.items[:]:
@@ -282,14 +280,7 @@ class Game:
                 else:
                     self.damage_player(ENEMY_BULLET_DAMAGE)
 
-            if not hit_something:
-                bullet_rect = pygame.Rect(bullet.x - bullet.radius, bullet.y - bullet.radius, bullet.radius * 2, bullet.radius * 2)
-                for wall in self.walls:
-                    if bullet_rect.colliderect(wall.rect):
-                        hit_something = True
-                        break
-
-            if hit_something or (bullet.x < 0 or bullet.x > MAP_WIDTH or bullet.y < 0 or bullet.y > MAP_HEIGHT):
+            if hit_something or bullet.is_blocked(self.walls):
                 self.enemy_bullets.remove(bullet)
 
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
@@ -459,7 +450,7 @@ def main():
     while game.running:
         for event in pygame.event.get():
             game.handle_event(event)
-        game.update(pygame.key.get_pressed(), dt)
+        game.update(pygame.key.get_pressed(), dt, firing=pygame.mouse.get_pressed()[0])
         game.draw()
         pygame.display.flip()
         # Chặn trên để kéo cửa sổ (vòng lặp bị treo) không làm thời gian game nhảy vọt

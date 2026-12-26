@@ -4,6 +4,26 @@ from settings import *
 from game_clock import game_clock
 from assets import load_image
 
+def hits_wall(x, y, radius, walls):
+    rect = pygame.Rect(x - radius, y - radius, radius * 2, radius * 2)
+    return any(rect.colliderect(wall.rect) for wall in walls)
+
+def muzzle_position(x, y, angle_rad, length, walls):
+    """Vị trí đầu nòng, tính từ tâm xe (x, y).
+
+    Dò dần từ tâm ra và dừng trước bức tường đầu tiên, để đạn không xuất hiện
+    bên trong hoặc phía sau tường khi xe đứng sát tường.
+    """
+    steps = max(1, math.ceil(length / 5))
+    muzzle = (x, y)
+    for i in range(1, steps + 1):
+        distance = length * i / steps
+        point = (x + math.cos(angle_rad) * distance, y + math.sin(angle_rad) * distance)
+        if hits_wall(*point, BULLET_RADIUS, walls):
+            break
+        muzzle = point
+    return muzzle
+
 class Bullet:
     IMAGE = 'bullet.png'
     IMAGE_SIZE = (BULLET_RADIUS * 3, BULLET_RADIUS * 2)
@@ -19,6 +39,11 @@ class Bullet:
         self.dy = math.sin(angle_rad) * self.speed
 
         self.image = load_image(self.IMAGE, self.IMAGE_SIZE)
+
+    def is_blocked(self, walls):
+        """Đạn chạm tường hoặc bay ra ngoài map."""
+        return (hits_wall(self.x, self.y, self.radius, walls)
+                or not (0 <= self.x <= MAP_WIDTH and 0 <= self.y <= MAP_HEIGHT))
 
     def move(self):
         self.x += self.dx

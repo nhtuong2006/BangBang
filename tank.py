@@ -2,7 +2,7 @@ import pygame
 import math
 from settings import *
 from game_clock import game_clock
-from bullet import Bullet, HomingBullet
+from bullet import Bullet, HomingBullet, muzzle_position
 from assets import load_image
 from effects import TrackMark, rotate_body, turn_towards
 
@@ -204,33 +204,37 @@ class Tank:
         surface.blit(rotated_turret, turret_rect)
         self.draw_status_bars(surface, offset_x, offset_y)
         
-    def shoot(self):
+    def get_muzzle(self, walls):
+        return muzzle_position(self.x, self.y, self.angle_rad, self.size * PLAYER_TURRET_LENGTH / 2, walls)
+
+    def shoot(self, walls=()):
         current_time = game_clock.get_ticks()
         if current_time - self.last_normal_shoot_time >= self.normal_shoot_cooldown:
             self.last_normal_shoot_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
-            return Bullet(self.x, self.y, self.angle_rad)
+            return Bullet(*self.get_muzzle(walls), self.angle_rad)
         return None
 
-    def shoot_spread(self):
+    def shoot_spread(self, walls=()):
         current_time = game_clock.get_ticks()
         if self.mp >= self.spread_cost and (current_time - self.last_spread_time >= self.spread_cooldown):
             self.mp -= self.spread_cost
             self.last_spread_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
             spread_angle = math.radians(SPREAD_ANGLE_DEG)
+            x, y = self.get_muzzle(walls)
             return [
-                Bullet(self.x, self.y, self.angle_rad),
-                Bullet(self.x, self.y, self.angle_rad - spread_angle),
-                Bullet(self.x, self.y, self.angle_rad + spread_angle)
+                Bullet(x, y, self.angle_rad),
+                Bullet(x, y, self.angle_rad - spread_angle),
+                Bullet(x, y, self.angle_rad + spread_angle)
             ]
         return []
 
-    def shoot_homing(self):
+    def shoot_homing(self, walls=()):
         current_time = game_clock.get_ticks()
         if self.mp >= self.homing_cost and (current_time - self.last_homing_time >= self.homing_cooldown):
             self.mp -= self.homing_cost
             self.last_homing_time = current_time
             self.reveal_timer = current_time + REVEAL_DURATION
-            return HomingBullet(self.x, self.y, self.angle_rad)
+            return HomingBullet(*self.get_muzzle(walls), self.angle_rad)
         return None
