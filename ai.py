@@ -282,7 +282,9 @@ class BotBrain:
             self.anchor_time = world.now
             self.path = []
             self.path_goal = None
-            nearby = self.grid(world).points_within(position, 3 * GRID_SIZE)
+            grid = self.grid(world)
+            # Chỉ chọn chỗ đi thẳng tới được, không thì lại húc vào chính góc tường đang vướng
+            nearby = [point for point in grid.points_within(position, 3 * GRID_SIZE) if grid.can_walk(position, point)]
             if nearby:
                 self.detour = self.rng.choice(nearby)
                 self.detour_until = world.now + STUCK_TIME

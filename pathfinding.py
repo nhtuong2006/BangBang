@@ -57,6 +57,10 @@ class NavGrid:
         """Xe đi thẳng từ start đến end mà không chạm tường."""
         return not any(rect.clipline(start, end) for rect in self.line_blocked)
 
+    def can_walk(self, start, end):
+        """Như is_line_clear nhưng chỉ xét tường thật, dùng khi xe đang áp sát tường (nằm trong phần chừa thêm)."""
+        return not any(rect.clipline(start, end) for rect in self.blocked)
+
     def _find_neighbors(self, cell):
         c, r = cell
         result = []
@@ -84,7 +88,7 @@ class NavGrid:
         if reachable:
             for cell in nearby:
                 # Xe có thể đang áp sát tường nên chỉ xét tường thật, không tính phần chừa thêm
-                if not any(rect.clipline(point, self.center(cell)) for rect in self.blocked):
+                if self.can_walk(point, self.center(cell)):
                     return cell
         if nearby:
             return nearby[0]

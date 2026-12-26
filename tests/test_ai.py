@@ -289,6 +289,22 @@ def test_blocked_bot_tries_another_way_after_a_second(arena):
     assert bot.controller.detour is not None
 
 
+@pytest.mark.parametrize("seed", range(12))
+def test_detour_is_never_behind_a_wall_corner(arena, seed):
+    # Bị đồng đội đẩy lệch khỏi khe giữa hai bức tường: từng húc vào góc tường này hơn 3 giây
+    arena.walls = main.create_walls()
+    arena.rng = random.Random(seed)
+    bot = EnemyTank(1450, 924)
+    arena.enemies = [bot]
+    run(arena, 16)
+    bot.x, bot.y = 1450, 924
+    bot.controller.anchor, bot.controller.anchor_time = (1450, 924), -STUCK_TIME - 100
+    bot.controller.watch_for_stuck((-1, 0), World(arena.player, arena.walls, arena.nav, 16, None))
+    x, y = bot.controller.detour
+    steps = [(1450 + (x - 1450) * i / 50, 924 + (y - 924) * i / 50) for i in range(51)]
+    assert all(arena.nav.grid(bot.size).is_free(*step) for step in steps)
+
+
 # --- Không ra khỏi map, không chạm tường ---
 
 def test_bots_stay_inside_map_and_out_of_walls(arena):
