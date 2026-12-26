@@ -1,10 +1,14 @@
-"""Nạp ảnh và cache lại để mỗi file chỉ đọc từ ổ đĩa một lần."""
+"""Nạp ảnh và cache lại để mỗi file chỉ đọc từ ổ đĩa một lần, mỗi góc xoay chỉ tính một lần."""
+import math
 import os
 import pygame
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
+ANGLE_STEP = 2 # Ảnh xoay được làm tròn tới số độ này để dùng lại
+
 _cache = {}
+_sprites = {}
 
 
 def load_image(name, size=None, alpha=True):
@@ -18,7 +22,7 @@ def load_image(name, size=None, alpha=True):
             _cache[key] = _read(name, alpha)
         else:
             original = load_image(name, None, alpha)
-            _cache[key] = pygame.transform.scale(original, size) if original else None
+            _cache[key] = pygame.transform.smoothscale(original, size) if original else None
     return _cache[key]
 
 
@@ -31,5 +35,60 @@ def _read(name, alpha):
     return image.convert_alpha() if alpha else image.convert()
 
 
+def rotate_image(image, angle_deg):
+    """Xoay ảnh vốn hướng sang phải về hướng angle_deg (0 = phải, 90 = xuống dưới)."""
+    return pygame.transform.rotozoom(image, -angle_deg, 1)
+
+
+class Sprite:
+    """Ảnh xoay được quanh một điểm trục, có cache theo góc."""
+
+    def __init__(self, image, pivot=None, rotate=rotate_image):
+        self.image = image
+        self.rotate = rotate
+        width, height = image.get_size()
+        pivot = pivot or (width / 2, height / 2)
+        # Từ trục tới tâm ảnh, tính theo ảnh chưa xoay
+        self.to_center = (width / 2 - pivot[0], height / 2 - pivot[1])
+        self._rotated = {}
+
+    def get_rotated(self, angle_deg):
+        """Trả về (ảnh đã xoay, độ lệch từ trục tới góc trên bên trái của ảnh)."""
+        key = round(angle_deg / ANGLE_STEP) * ANGLE_STEP % 360
+        if key not in self._rotated:
+            image = self.rotate(self.image, key)
+            cos, sin = math.cos(math.radians(key)), math.sin(math.radians(key))
+            dx, dy = self.to_center
+            center_x, center_y = dx * cos - dy * sin, dx * sin + dy * cos
+            self._rotated[key] = (image, center_x - image.get_width() / 2, center_y - image.get_height() / 2)
+        return self._rotated[key]
+
+    def draw(self, surface, x, y, angle_deg, alpha=255):
+        """Vẽ sao cho điểm trục nằm đúng tại (x, y)."""
+        image, left, top = self.get_rotated(angle_deg)
+        image.set_alpha(alpha)
+        surface.blit(image, (round(x + left), round(y + top)))
+
+
+def shared_sprite(key, create):
+    """Dùng chung một Sprite cho mọi vật giống nhau, nhờ đó các góc đã xoay cũng được dùng lại."""
+    if key not in _sprites:
+        _sprites[key] = create()
+    return _sprites[key]
+
+
+def load_bullet_sprite(name, length):
+    """Cắt bỏ viền trong suốt rồi phóng theo chiều dài, giữ nguyên tỉ lệ. None nếu thiếu ảnh."""
+    def create():
+        original = load_image(name)
+        if original is None:
+            return None
+        cropped = original.subsurface(original.get_bounding_rect())
+        height = max(1, round(length * cropped.get_height() / cropped.get_width()))
+        return Sprite(pygame.transform.smoothscale(cropped, (length, height)))
+    return shared_sprite((name, length), create)
+
+
 def clear_cache():
     _cache.clear()
+    _sprites.clear()

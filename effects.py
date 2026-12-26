@@ -59,7 +59,7 @@ class TrackMark:
         self.x = x
         self.y = y
         # Xoay ảnh vệt bánh xe theo hướng di chuyển
-        self.image = pygame.transform.rotate(image, -angle_deg)
+        self.image = pygame.transform.rotozoom(image, -angle_deg, 1)
         self.rect = self.image.get_rect(center=(self.x, self.y))
         
         self.alpha = 150        # Độ đậm ban đầu (Cao nhất là 255)
@@ -92,4 +92,4 @@ def rotate_body(image, angle_deg):
 
     Ảnh gốc hướng lên trên nên phải bù thêm 90 độ. Luôn trả về Surface mới.
     """
-    return pygame.transform.rotate(image, -angle_deg - 90)
+    return pygame.transform.rotozoom(image, -angle_deg - 90, 1)
