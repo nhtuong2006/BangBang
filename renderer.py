@@ -8,9 +8,10 @@ import random
 import pygame
 import fx as effects
 import item as items
-import ui
+import hud
 from settings import *
 from assets import load_image, make_glow, make_shadow, shared_sprite
+from base_tank import visible_tanks
 
 GROUND_SEED = 2024
 ITEM_GLOW = {"HP": (40, 170, 60), "MP": (30, 110, 210), "STAR": (200, 150, 30)}
@@ -26,14 +27,14 @@ class Renderer:
 
     def prepare(self, walls):
         """Dựng sẵn các ảnh lớn trước khi vào trận để không bị khựng ở khung hình đầu tiên."""
-        shared_sprite("ground", build_ground)
+        shared_sprite("world", build_world)
         shared_sprite("vignette", build_vignette)
         shared_sprite("shield", build_shield)
         shared_sprite("aura", build_aura)
         for frame in range(len(EXPLOSION_GLOW)):
             make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
         effects.prepare()
-        ui.prepare()
+        hud.prepare()
         items.prepare()
         if self.shadow_walls is not walls:
             self.shadow_walls = walls
@@ -48,10 +49,9 @@ class Renderer:
         fx = game.fx
         shake_x, shake_y = fx.get_shake()
         camera_x, camera_y = game.get_camera()
-        camera_x = round(max(0, min(camera_x + shake_x, MAP_WIDTH - WIDTH)))
-        camera_y = round(max(0, min(camera_y + shake_y, MAP_HEIGHT - HEIGHT)))
+        camera_x, camera_y = round(camera_x + shake_x), round(camera_y + shake_y)
         view = pygame.Rect(camera_x, camera_y, WIDTH, HEIGHT)
-        visible_enemies = [enemy for enemy in game.enemies if not enemy.is_concealed()]
+        visible_enemies = visible_tanks(game.enemies)
         player = game.player
         tanks = visible_enemies + ([player] if player.hp > 0 else [])
         for tank in tanks:
@@ -59,7 +59,7 @@ class Renderer:
             tank.hit_flash = fx.get_hit_flash(tank)
 
         # 1. Nền và vệt bánh
-        screen.blit(shared_sprite("ground", build_ground), (0, 0), view)
+        screen.blit(shared_sprite("world", build_world), (0, 0), view.move(BORDER_SIZE, BORDER_SIZE))
         for track in game.tracks:
             track.draw(screen, camera_x, camera_y)
         fx.draw_scorches(screen, camera_x, camera_y)
@@ -176,6 +176,68 @@ def build_ground():
         for _ in range(rng.randint(2, 6)):
             _blit_center(ground, flower, (x + rng.gauss(0, 26), y + rng.gauss(0, 26)))
     return ground
+
+
+def build_world():
+    """Mặt đất cùng rừng cây rậm bao quanh, bóng cây đổ vào trong map. Map bắt đầu ở (BORDER_SIZE, BORDER_SIZE)."""
+    world = pygame.Surface((MAP_WIDTH + 2 * BORDER_SIZE, MAP_HEIGHT + 2 * BORDER_SIZE)).convert()
+    world.fill((16, 28, 10))
+    inside = pygame.Rect(BORDER_SIZE, BORDER_SIZE, MAP_WIDTH, MAP_HEIGHT)
+    world.blit(build_ground(), inside)
+
+    # Bóng loang vào trong. Ánh sáng từ trên trái nên cạnh trên và cạnh trái đổ bóng dài hơn
+    for length, start, step in [(70, inside.topleft, (0, 1)), (70, inside.topleft, (1, 0)),
+                                (34, inside.bottomleft, (0, -1)), (34, inside.topright, (-1, 0))]:
+        size = (MAP_WIDTH, 1) if step[1] else (1, MAP_HEIGHT)
+        for i in range(length):
+            line = pygame.Surface(size)
+            line.set_alpha(int(150 * (1 - i / length) ** 1.6))
+            # Cạnh dưới và phải lùi 1 pixel vì tọa độ góc nằm ngoài map
+            offset = i if sum(step) > 0 else i + 1
+            world.blit(line, (start[0] + step[0] * offset, start[1] + step[1] * offset))
+
+    rng = random.Random(GROUND_SEED + 1)
+    trees = _make_trees()
+    # Hàng ngoài cùng vẽ trước và tối hơn. Hàng trong chỉ nhô vào map vài pixel để không che xe
+    for depth, shade in [(150, 2), (98, 1), (44, 0)]:
+        spots = [(x, side) for x in range(-150, MAP_WIDTH + 150, 58) for side in (-depth, MAP_HEIGHT + depth)]
+        spots += [(side, y) for y in range(-150, MAP_HEIGHT + 150, 58) for side in (-depth, MAP_WIDTH + depth)]
+        rng.shuffle(spots)
+        for x, y in spots:
+            # Bỏ các cây của hàng này lọt vào trong map ở chỗ hai cạnh gặp nhau
+            if -depth < x < MAP_WIDTH + depth and -depth < y < MAP_HEIGHT + depth:
+                continue
+            tree, shadow = rng.choice(trees[shade])
+            along = (rng.randint(-10, 10), rng.randint(-5, 5))
+            if abs(x) == depth or x == MAP_WIDTH + depth:
+                along = along[::-1]
+            center = (x + BORDER_SIZE + along[0], y + BORDER_SIZE + along[1])
+            _blit_center(world, shadow, (center[0] + 8, center[1] + 10))
+            _blit_center(world, tree, center)
+    return world
+
+
+def _make_trees():
+    """Tán cây cắt từ ảnh bụi cỏ rồi làm tối. Trả về 3 mức tối, mỗi mức vài cặp (cây, bóng)."""
+    crowns = []
+    for name in ('bush1.png', 'bush2.png'):
+        image = load_image(name)
+        if image:
+            crowns.append(image.subsurface(image.get_bounding_rect(min_alpha=40)))
+    if not crowns:
+        crown = pygame.Surface((100, 100), pygame.SRCALPHA)
+        pygame.draw.circle(crown, (70, 130, 50), (50, 50), 50)
+        crowns = [crown]
+    levels = []
+    for tint in ((122, 142, 104), (88, 106, 76), (60, 76, 54)):
+        level = []
+        for crown in crowns:
+            for size, angle in ((92, 0), (98, 90), (90, 200), (96, 285)):
+                tree = pygame.transform.rotozoom(pygame.transform.smoothscale(crown, (size, size)), angle, 1)
+                tree.fill((*tint, 255), special_flags=pygame.BLEND_RGBA_MULT)
+                level.append((tree, make_shadow(tree)[0]))
+        levels.append(level)
+    return levels
 
 
 def _blit_center(surface, image, center):

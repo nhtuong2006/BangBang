@@ -30,6 +30,10 @@ TURRET_SHADOW_OFFSET = (4, 5)
 BUSH_FADED_ALPHA = 85           # Bụi cỏ mờ tới mức này khi có xe nhìn thấy được ở trong
 BUSH_FADE_SPEED = 20
 CONCEALED_PLAYER_ALPHA = 215    # Xe người chơi trong suốt chừng này khi đang tàng hình
+CAMERA_MARGIN_X = 60            # Camera nhìn quá mép map chừng này, để xe ở sát mép không bị HUD che
+CAMERA_MARGIN_TOP = 75
+CAMERA_MARGIN_BOTTOM = 145
+BORDER_SIZE = 170               # Bề dày rừng cây quanh map, phải lớn hơn lề camera cộng độ rung
 VIGNETTE_ALPHA = 120            # Độ tối ở bốn góc màn hình
 
 EXPLOSION_SIZE = 170
@@ -42,6 +46,8 @@ SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
 SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
 SHAKE_DAMAGE = 4
 
+HUD_FADED_ALPHA = 102           # Khung HUD còn 40% khi có xe ở dưới
+HUD_FADE_SPEED = 20
 BAR_WIDTH_RATIO = 0.72          # Chiều dài thanh máu so với size xe
 BAR_HEIGHT = 7
 HP_BAR_OFFSET = 18              # Thanh máu nằm trên mép xe chừng này

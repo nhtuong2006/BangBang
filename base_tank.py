@@ -10,6 +10,11 @@ from effects import TrackMark, rotate_body, turn_towards
 from ui import draw_bar
 
 
+def visible_tanks(tanks):
+    """Các xe không nấp trong bụi. Mọi thứ hiện lên màn hình về địch đều phải đi qua đây."""
+    return [tank for tank in tanks if not tank.is_concealed()]
+
+
 class BaseTank:
     # Lớp con chỉ cần đổi các giá trị này để có một loại tank mới
     SIZE = ENEMY_SIZE

@@ -1,7 +1,7 @@
 import pygame
 import pytest
 
-import ui
+import hud
 from command import Command
 from conftest import Keys
 from enemy import EnemyTank
@@ -91,6 +91,6 @@ def test_interface_is_built_once(game, monkeypatch):
 
 
 def test_slot_texts_fit(screen):
-    for skill in ui.SKILLS:
+    for skill in hud.SKILLS:
         for text in (skill.key, skill.label):
-            assert ui.get_text(text, ui.SLOT_TEXT_SIZE, WHITE).get_width() <= ui.SLOT_SIZE - 8
+            assert hud.get_text(text, hud.SLOT_TEXT_SIZE, WHITE).get_width() <= hud.SLOT_SIZE - 8

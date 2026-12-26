@@ -17,7 +17,7 @@ from pathfinding import NavMap
 from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
-from ui import Hud
+from hud import Hud
 from menu import Menu
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
@@ -362,9 +362,12 @@ class Game:
             self.game_state = "VICTORY"
 
     def get_camera(self):
-        """Tọa độ góc trên bên trái của khung nhìn, luôn nằm trong map."""
-        camera_x = max(0, min(self.player.x - WIDTH // 2, MAP_WIDTH - WIDTH))
-        camera_y = max(0, min(self.player.y - HEIGHT // 2, MAP_HEIGHT - HEIGHT))
+        """Góc trên bên trái của khung nhìn, được phép ra ngoài map một đoạn bằng lề camera.
+
+        Renderer và chuột đều dùng đúng giá trị này. Đây là chỗ duy nhất giới hạn camera.
+        """
+        camera_x = max(-CAMERA_MARGIN_X, min(self.player.x - WIDTH // 2, MAP_WIDTH - WIDTH + CAMERA_MARGIN_X))
+        camera_y = max(-CAMERA_MARGIN_TOP, min(self.player.y - HEIGHT // 2, MAP_HEIGHT - HEIGHT + CAMERA_MARGIN_BOTTOM))
         return camera_x, camera_y
 
     def draw(self):
