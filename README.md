@@ -36,7 +36,7 @@ Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng n�
 Hành động |	Phím điều khiển
 Di chuyển |	W, A, S, D hoặc các phím mũi tên
 Ngắm bắn | Di chuyển chuột
-Bắn đạn thường |	Chuột trái (Left Click)
+Bắn đạn thường |	Chuột trái (Left Click), giữ để bắn liên tục
 Kỹ năng Đạn đuổi |	Chuột phải (Right Click)
 Kỹ năng Lướt |	Space
 Kỹ năng Khiên |	E
@@ -69,7 +69,15 @@ enemy.py: Trí tuệ nhân tạo (AI) và các loại kẻ địch.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
 bush.py & wall.py: Xử lý đồ họa môi trường.
-settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS).
+settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
+assets.py: Nạp và cache ảnh.
+game_clock.py: Đồng hồ gameplay, dừng lại khi tạm dừng.
+tests/: Test tự động cho phần logic.
+
+🧪 Chạy test
+Bash
+pip install pytest
+python -m pytest
 
 📝 Đóng góp
 Nếu bạn có ý tưởng hay muốn cải thiện game (thêm loại tank mới, map mới...), hãy thoải mái tạo Pull Request hoặc mở Issue nhé!
