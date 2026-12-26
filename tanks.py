@@ -40,6 +40,7 @@ class Skill:
 class TankType:
     id: str
     name: str
+    level: str      # Nhãn trong TANK_LEVELS
     description: str
     hp: int
     speed: float

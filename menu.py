@@ -9,7 +9,7 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
-from guide import Guide
+from guide import LIGHT, Guide, draw_enemy, draw_lines, get_enemy
 from overlays import Question
 from renderer import Renderer
 from tank import Tank
@@ -43,8 +43,11 @@ class Menu:
                     Slider("Hiệu ứng", y + 36, lambda: storage.effects_volume, lambda value: game.audio.set_effects_volume(value))]
 
         self.sliders = {"START_MENU": volume_sliders(606), "PAUSED": volume_sliders(566)}
-        end_buttons = [Button("Chơi lại", "R", (CENTER, 440), big, GREEN_BUTTON, game.start),
-                       Button("Về menu", "Q", (CENTER, 510), small, DARK_BUTTON, game.go_to_menu)]
+
+        def end_buttons(y):
+            return [Button("Chơi lại", "R", (CENTER, y), big, GREEN_BUTTON, game.start),
+                    Button("Về menu", "Q", (CENTER, y + 70), small, DARK_BUTTON, game.go_to_menu)]
+
         self.cards = build_cards(game.set_tank, lambda: game.tank)
         self.buttons = {
             "TANK_SELECT": self.cards + [Button("Quay lại", "ESC", (CENTER - 168, 660), (220, 58), DARK_BUTTON, game.go_to_menu),
@@ -57,8 +60,8 @@ class Menu:
                        Button("Chơi lại", "R", (CENTER - 104, 442), half, DARK_BUTTON, game.ask_restart),
                        Button("Hướng dẫn", "H", (CENTER + 104, 442), half, DARK_BUTTON, self.open_guide),
                        Button("Về menu", "Q", (CENTER, 500), small, DARK_BUTTON, game.ask_leave), mute_button(650)],
-            "GAME_OVER": end_buttons,
-            "VICTORY": end_buttons,
+            "GAME_OVER": end_buttons(514),
+            "VICTORY": end_buttons(440),
         }
 
     def get_buttons(self):
@@ -78,7 +81,7 @@ class Menu:
     def open_guide(self):
         """Đang chơi dở thì xem kỹ năng của chính chiếc xe đang lái."""
         game = self.game
-        self.overlay = Guide(game.player.kind.id if game.game_state == "PAUSED" else game.tank, self.close_overlay, game.audio.click)
+        self.overlay = Guide(game.player.kind.id if game.game_state == "PAUSED" else game.tank, self.close_overlay, game.audio.click, game.ask_practice)
         game.audio.click()
 
     def close_overlay(self):
@@ -139,6 +142,8 @@ class Menu:
                     card.get_image(hovered, selected)
             for skill in card.kind.skills:
                 get_tip(skill)
+        for kind in ("tank", "sniper", "kamikaze", "boss"):
+            get_advice(kind)
 
     def find_skill(self, position):
         """(kỹ năng, ô của nó) dưới con chuột ở màn chọn tank."""
@@ -178,15 +183,18 @@ class Menu:
                 self.draw_panel(screen, 460, 450)
                 blit_center(screen, get_title("TẠM DỪNG", 52, TITLE_WHITE), (CENTER, 300))
             else:
-                self.draw_panel(screen, 390, 400)
                 won = state == "VICTORY"
+                top = 190 if won else 140 # Thua thì có thêm phần mách nước nên bảng cao hơn
+                self.draw_panel(screen, 390, 780 - 2 * top)
                 title = get_title("CHIẾN THẮNG!" if won else "GAME OVER", 56, TITLE_GOLD if won else TITLE_RED)
-                blit_center(screen, title, (CENTER, 256))
-                self.draw_result(screen, 336)
+                blit_center(screen, title, (CENTER, top + 66))
+                self.draw_result(screen, top + 146)
                 if self.game.is_new_record:
-                    blit_center(screen, get_title("KỶ LỤC MỚI!", 26, TITLE_GOLD), (CENTER, 387))
+                    blit_center(screen, get_title("KỶ LỤC MỚI!", 26, TITLE_GOLD), (CENTER, top + 197))
                 else:
-                    blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 387))
+                    blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, top + 197))
+                if not won and self.game.killer:
+                    blit_center(screen, get_advice(self.game.killer), (CENTER, 416))
         self.draw_buttons(screen, self.get_screen_buttons())
         for slider in self.sliders.get(state, []):
             active = slider is self._dragging or (not self.overlay and slider.area.collidepoint(pygame.mouse.get_pos()))
@@ -218,6 +226,19 @@ class Menu:
             x = CENTER + (i - 1.5) * 112
             blit_center(screen, get_text(label, 16, (176, 190, 178), bold=False), (x, center_y - 16))
             blit_center(screen, get_text(value, 26, color), (x, center_y + 12))
+
+
+def get_advice(kind):
+    """Bị loại địch nào hạ và cách đối phó, lấy từ guide.py."""
+    def create():
+        enemy_class, _, name, _, answer = get_enemy(kind)
+        image = rounded_box((460, 116), 12, (0, 0, 0, 95), (150, 170, 150, 110), 1).copy()
+        blit_center(image, draw_enemy(enemy_class, 84), (60, 60))
+        image.blit(get_text(f"Bị hạ bởi {name}", 17, WHITE), (118, 10))
+        image.blit(get_text("Cách đối phó", 14, GOLD), (118, 34))
+        draw_lines(image, answer, 14, LIGHT, 118, 54, 330)
+        return image
+    return shared_sprite(("advice", kind), create)
 
 
 # ----------------------------------------------------------------------

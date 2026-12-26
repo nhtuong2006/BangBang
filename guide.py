@@ -1,4 +1,7 @@
-"""Màn hướng dẫn: hai trang, dùng hình có sẵn trong game. Kỹ năng đọc từ TANKS, con số đọc từ settings.py."""
+"""Màn hướng dẫn: hai trang, dùng hình có sẵn trong game. Kỹ năng đọc từ TANKS, con số đọc từ settings.py.
+
+Gợi ý trong ván đầu (tutorial.py) và bảng khi thua (menu.py) cũng lấy chữ và hình ở đây.
+"""
 import math
 import pygame
 from settings import *
@@ -20,6 +23,8 @@ CONTROLS = [(("W", "A", "S", "D"), "Di chuyển (hoặc phím mũi tên)"), (("C
             (("SPACE", "E", "Q", "Chuột phải"), "Kỹ năng"), (("ESC",), "Tạm dừng"), (("F11", "M"), "Toàn màn hình, tắt tiếng")]
 ITEMS = [("HP", f"+{ITEM_HP_RESTORE} máu"), ("MP", f"+{ITEM_MP_RESTORE} năng lượng"), ("STAR", f"Bất tử {INVINCIBLE_DURATION // 1000} giây")]
 
+BUSH_TEXT = "Đứng giữa bụi thì địch mất dấu bạn."
+
 
 def seconds(ms):
     return f"{ms / 1000:g}".replace(".", ",")
@@ -35,18 +40,24 @@ ENEMIES = [
 ]
 
 
+def get_enemy(kind):
+    """Mục của một loại địch trong ENEMIES."""
+    return next(entry for entry in ENEMIES if entry[0].KIND == kind)
+
+
 class Guide:
     """Một bảng của overlays.py: có buttons, hover, handle_key và draw."""
 
     COVERS = True   # Thay hẳn cho màn hình phía dưới
 
-    def __init__(self, tank, close, click):
+    def __init__(self, tank, close, click, practice):
         self.kind = TANK_TYPES[tank]
-        self.close, self.click = close, click
+        self.close, self.click, self.practice = close, click, practice
         self.page = 0
-        self.pages = [Button("Điều khiển", "←", (CENTER - 292, 700), (200, 50), DARK_BUTTON, lambda: self.turn(0), lambda: self.page == 0),
-                      Button("Kẻ địch", "→", (CENTER - 80, 700), (200, 50), DARK_BUTTON, lambda: self.turn(1), lambda: self.page == 1)]
-        self.buttons = self.pages + [Button("Đã hiểu", "ESC", (CENTER + 242, 700), (260, 50), GREEN_BUTTON, close)]
+        self.pages = [Button("Điều khiển", "←", (CENTER - 327, 700), (194, 50), DARK_BUTTON, lambda: self.turn(0), lambda: self.page == 0),
+                      Button("Kẻ địch", "→", (CENTER - 119, 700), (194, 50), DARK_BUTTON, lambda: self.turn(1), lambda: self.page == 1)]
+        self.buttons = self.pages + [Button("Tập lái", "T", (CENTER + 89, 700), (194, 50), DARK_BUTTON, practice),
+                                     Button("Đã hiểu", "ESC", (CENTER + 312, 700), (224, 50), GREEN_BUTTON, close)]
 
     def turn(self, page):
         self.page = page
@@ -60,6 +71,8 @@ class Guide:
             self.turn(0 if key == pygame.K_LEFT else 1)
         elif key in (pygame.K_ESCAPE, pygame.K_h, pygame.K_RETURN, pygame.K_KP_ENTER):
             self.close()
+        elif key == pygame.K_t:
+            self.practice()
 
     def draw(self, screen):
         screen.blit(get_page(self.page, self.kind), (0, 0))
@@ -102,15 +115,19 @@ def draw_key(page, name, x, y):
     return x + chip.get_width() + 5
 
 
+def draw_control(page, keys, text, x, y, text_x=0):
+    """Một dòng: các ô phím rồi tới công dụng. text_x: chữ bắt đầu từ đây để các dòng thẳng cột."""
+    for name in keys:
+        x = draw_key(page, name, x, y)
+    page.blit(get_text(text, 15, LIGHT, bold=False), (max(x + 8, text_x), y + 3))
+
+
 def build_control_page(kind):
     page = new_page("HƯỚNG DẪN")
     draw_panel(page, LEFT, "Phím điều khiển", GOLD)
     y = LEFT.y + 50
     for keys, text in CONTROLS:
-        x = LEFT.x + 18
-        for name in keys:
-            x = draw_key(page, name, x, y)
-        page.blit(get_text(text, 15, LIGHT, bold=False), (max(x + 8, LEFT.x + 150), y + 3))
+        draw_control(page, keys, text, LEFT.x + 18, y, LEFT.x + 150)
         y += 43
 
     draw_panel(page, RIGHT, f"Kỹ năng của {kind.name}", GOLD)
@@ -131,7 +148,7 @@ def build_control_page(kind):
     if bush:
         blit_center(page, bush, (BOTTOM_LEFT.x + 86, BOTTOM_LEFT.y + 112))
     x, width = BOTTOM_LEFT.x + 176, BOTTOM_LEFT.width - 192
-    y = draw_lines(page, "Đứng giữa bụi thì địch mất dấu bạn.", 15, LIGHT, x, BOTTOM_LEFT.y + 52, width) + 6
+    y = draw_lines(page, BUSH_TEXT, 15, LIGHT, x, BOTTOM_LEFT.y + 52, width) + 6
     draw_lines(page, f"Bắn là lộ trong {seconds(REVEAL_DURATION)} giây, địch tới sát cũng thấy bạn. Địch cũng nấp được như vậy.", 15, SOFT, x, y, width)
 
     draw_panel(page, BOTTOM_RIGHT, "Vật phẩm rơi ra khi hạ địch", GOLD)

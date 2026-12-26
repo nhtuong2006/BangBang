@@ -128,7 +128,7 @@ def test_more_tanks_still_fit(screen, monkeypatch, extra):
 # --- Nhớ tank ---
 def test_last_tank_is_remembered(screen, path):
     game = Game(screen, storage=Storage(path))
-    assert game.tank == DEFAULT_TANK
+    assert game.tank == FIRST_TANK
     game.set_tank("scout")
     game.start()
     again = Game(screen, storage=Storage(path))

@@ -27,8 +27,12 @@ def _number(value, low, high, default):
     return value if low <= value <= high else default
 
 
-def _tank(value):
-    return value if isinstance(value, str) and value in TANKS else DEFAULT_TANK
+def _choice(value, choices, default):
+    return value if isinstance(value, str) and value in choices else default
+
+
+def _tank(value, default=DEFAULT_TANK):
+    return _choice(value, TANKS, default)
 
 
 class Storage:
@@ -36,11 +40,15 @@ class Storage:
 
     def __init__(self, path=None):
         self.path = path
+        is_new = path is not None and not os.path.exists(path) # Người mở game lần đầu
         data = self._read()
         self.music_volume = _number(data.get("music"), 0, 1, DEFAULT_MUSIC_VOLUME)
         self.effects_volume = _number(data.get("effects"), 0, 1, DEFAULT_EFFECTS_VOLUME)
         self.muted = data.get("muted") is True
-        self.tank = _tank(data.get("tank"))     # Tank chọn lần trước
+        self.tank = _tank(data.get("tank"), FIRST_TANK if is_new else DEFAULT_TANK) # Tank và độ khó chọn lần trước
+        self.difficulty = _choice(data.get("difficulty"), DIFFICULTIES, FIRST_DIFFICULTY if is_new else DEFAULT_DIFFICULTY)
+        # Đã xem gợi ý của ván đầu tiên chưa. File cũ chưa có mục này: người đó đã biết chơi rồi
+        self.tutorial_done = data.get("tutorial_done", not is_new) is not False
         saved = data.get("records")
         saved = saved if isinstance(saved, dict) else {}
         self.records = {}
@@ -73,6 +81,7 @@ class Storage:
         if self.path is None:
             return
         data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "tank": self.tank,
+                "difficulty": self.difficulty, "tutorial_done": self.tutorial_done,
                 "records": self.records, "record_tanks": self.record_tanks}
         temporary = self.path + ".tmp"
         try:
@@ -86,6 +95,16 @@ class Storage:
     def set_tank(self, tank):
         if tank != self.tank:
             self.tank = tank
+            self.save()
+
+    def set_difficulty(self, difficulty):
+        if difficulty != self.difficulty:
+            self.difficulty = difficulty
+            self.save()
+
+    def finish_tutorial(self):
+        if not self.tutorial_done:
+            self.tutorial_done = True
             self.save()
 
     def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK):

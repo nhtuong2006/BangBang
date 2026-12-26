@@ -58,9 +58,14 @@ class TankCard:
         blit_center(image, get_text(str(self.number), 13, GOLD if selected else SOFT_TEXT), (24, 24))
         blit_center(image, get_title(kind.name, 24, TITLE_GOLD if selected else TITLE_WHITE), (middle + 8, 26))
 
+        level = get_text(kind.level, 13, (16, 22, 18))
+        badge = rounded_box((level.get_width() + 18, 20), 9, TANK_LEVELS[kind.level])
+        blit_center(image, badge, (middle, 54))
+        blit_center(image, level, (middle, 54))
+
         tank = TankPicture(0, 0, kind.id)
         tank.angle_rad = -0.9
-        spot = (-middle, -122)
+        spot = (-middle, -130)
         tank.draw_shadow(image, *spot)
         tank.draw(image, *spot)
 

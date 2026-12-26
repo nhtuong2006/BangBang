@@ -6,7 +6,7 @@ Một tựa game bắn xe tank 2D lấy cảm hứng từ siêu phẩm Bang Bang
 2. Mở thư mục BangBang, bấm đúp vào BangBang.exe. Đừng tách BangBang.exe khỏi thư mục _internal nằm cạnh nó.
 3. Windows có thể hiện bảng xanh "Windows protected your PC" vì game không có chữ ký số. Nếu bạn tin người gửi file thì bấm "More info" rồi "Run anyway". Một số phần mềm diệt virus cũng có thể cảnh báo nhầm.
 
-Bấm "Bắt đầu", chọn tank rồi "Vào trận". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
+Bấm "Bắt đầu", chọn tank rồi "Vào trận". Lần đầu chơi, game chọn sẵn Thiết Giáp và mức Dễ, rồi chỉ cách điều khiển ngay trong trận trước khi địch ra (ENTER để bỏ qua). Muốn tập lại thì mở Hướng dẫn rồi bấm "Tập lái". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
 
 Nếu game bị lỗi và tự đóng, một hộp thông báo sẽ chỉ chỗ file %APPDATA%\BangBang\crash.log. Hãy gửi file đó cho tác giả, kèm vài chữ về việc bạn đang làm lúc game lỗi. File ghi thời gian, phiên bản game, hệ điều hành và lỗi; tên đăng nhập Windows đã được che đi.
 
@@ -23,7 +23,9 @@ Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Spac
 
 Boss không bị đẩy lùi và chỉ chậm đi tối đa 30%.
 
-Bấm "Bắt đầu" để mở màn chọn tank: xem chỉ số từng xe, rê chuột vào biểu tượng kỹ năng để đọc giải thích. Game nhớ tank bạn chọn lần trước.
+Bấm "Bắt đầu" để mở màn chọn tank: xem chỉ số từng xe, rê chuột vào biểu tượng kỹ năng để đọc giải thích. Nhãn trên thẻ cho biết xe dễ hay khó chơi. Game nhớ tank và độ khó bạn chọn lần trước.
+
+💡 Khi thua, bảng kết quả cho biết bạn bị loại địch nào hạ và cách đối phó với nó.
 
 Cơ chế Chiến thuật:
 
@@ -83,7 +85,8 @@ Bắt đầu/Chơi lại |	ENTER / R (R dùng được cả khi tạm dừng, ga
 Về menu (khi tạm dừng hoặc hết trận) |	Q (đang chơi dở thì game hỏi lại trước khi bỏ ván)
 Bật/tắt toàn màn hình |	F11
 Tắt/mở tiếng |	M
-Mở hướng dẫn (ở menu hoặc khi tạm dừng) |	H
+Mở hướng dẫn (ở menu hoặc khi tạm dừng) |	H, rồi T để vào tập lái
+Bỏ qua phần tập lái |	ENTER
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
@@ -115,6 +118,7 @@ menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
 widgets.py: Nút bấm và thanh kéo dùng chung.
 overlays.py: Các bảng mở đè lên màn hình (bảng hỏi lại).
 guide.py: Màn hướng dẫn. Kỹ năng và con số lấy thẳng từ settings.py nên luôn khớp với game.
+tutorial.py: Gợi ý trong trận của ván đầu tiên, dùng chung chữ và hình với guide.py.
 hud.py: HUD trong trận (điểm, máu và năng lượng, kỹ năng, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm). Khung nào che xe thì tự mờ đi.
 ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, icon vẽ bằng code.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).

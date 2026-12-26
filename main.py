@@ -5,6 +5,7 @@ import math
 import time
 from collections import Counter
 import crash
+import tutorial
 from settings import *
 from game_clock import game_clock
 from tank import Tank
@@ -91,7 +92,7 @@ class Game:
         self.hud = Hud()
         self.menu = Menu(self)
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
-        self.difficulty = DEFAULT_DIFFICULTY
+        self.difficulty = self.storage.difficulty # Độ khó và tank chọn lần trước
         self.tank = self.storage.tank # Loại tank người chơi đang chọn, xem TANKS trong settings.py
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
@@ -135,6 +136,8 @@ class Game:
         self.hud.clear()
         self.is_recorded = False    # Kết quả ván này đã được ghi vào kỷ lục chưa
         self.is_new_record = False
+        self.killer = None          # Loại địch gây ra phát trúng cuối cùng
+        self.tutorial = None        # Gợi ý đang hiện, xem tutorial.py. Còn gợi ý thì địch chưa ra
 
     # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
     def choose_tank(self):
@@ -146,11 +149,28 @@ class Game:
         self.tank = name
         self.audio.click()
 
-    def start(self):
+    def start(self, practice=False):
+        """Vào ván mới. practice: hiện gợi ý kể cả khi đã xem rồi."""
         self.storage.set_tank(self.tank) # Lần sau mở game vẫn chọn sẵn tank này
         self.reset()
+        if practice or not self.storage.tutorial_done:
+            self.tutorial = tutorial.Tutorial(self.player, bool(self.bushes))
         self.game_state = "PLAYING"
         self.audio.click()
+
+    def ask_practice(self):
+        """Nút "Tập lái" trong màn hướng dẫn."""
+        if self.game_state == "PAUSED":
+            self.menu.ask("Bỏ ván này để tập lái?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", lambda: self.restart(True))
+        else:
+            self.menu.close_overlay()
+            self.start(True)
+
+    def end_tutorial(self):
+        """Làm xong hoặc bỏ qua: trả lại đủ năng lượng rồi đợt 1 bắt đầu."""
+        self.tutorial = None
+        self.storage.finish_tutorial()
+        self.player.mp = self.player.max_mp
 
     def pause(self):
         self.game_state = "PAUSED"
@@ -174,11 +194,11 @@ class Game:
     def ask_restart(self):
         self.menu.ask("Chơi lại từ đầu?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", self.restart)
 
-    def restart(self):
+    def restart(self, practice=False):
         """Bỏ ván đang chơi dở để chơi ván mới với cùng tank và độ khó."""
         self.tank = self.player.kind.id
         self.record_result()
-        self.start()
+        self.start(practice)
 
     def ask_quit(self):
         self.menu.ask("Thoát game?", "Kỷ lục và cài đặt đã được lưu.", self.quit)
@@ -189,6 +209,7 @@ class Game:
 
     def set_difficulty(self, name):
         self.difficulty = name
+        self.storage.set_difficulty(name)
         self.audio.click()
 
     def toggle_mute(self):
@@ -264,6 +285,9 @@ class Game:
             # Các phím điều khiển xe do PlayerInput xử lý
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
                 self.pause()
+            elif event.type == pygame.KEYDOWN and event.key in ENTER_KEYS and self.tutorial and self.game_state == "PLAYING":
+                self.audio.click()
+                self.end_tutorial()
 
         # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
         elif self.game_state == "PAUSED":
@@ -399,6 +423,7 @@ class Game:
         self.audio.hurt()
         self.fx.damage_number(player, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
+            self.killer = source
             self.add_explosion(player.x, player.y)
 
     def damage_enemy(self, enemy, amount, bullet=None):
@@ -503,6 +528,9 @@ class Game:
 
         current_time = game_clock.get_ticks()
 
+        if self.tutorial: # Đợt 1 chờ tới khi xong phần gợi ý
+            self.waves.break_started = current_time
+            self.next_spawn_time = self.waves.break_until = current_time + ENEMY_SPAWN_INTERVAL
         if current_time >= self.next_spawn_time:
             self.next_spawn_time = current_time + WAVE_SPAWN_INTERVAL
             kind = self.waves.take_next(self.enemies, DIFFICULTIES[self.difficulty]["max_enemies"])
@@ -519,6 +547,9 @@ class Game:
             if shrunk_bush_rect.collidepoint(self.player.x, self.player.y):
                 self.player.is_hidden = True
                 break
+
+        if self.tutorial:
+            self.update_tutorial(command.fire and bool(new_bullets))
 
         if self.nav.walls is not self.walls:
             self.build_nav()
@@ -635,6 +666,12 @@ class Game:
         elif self.waves.is_cleared(self.enemies):
             self.finish_wave(current_time)
 
+    def update_tutorial(self, has_fired):
+        for _ in self.tutorial.update(self.player, has_fired):
+            self.audio.pickup("STAR")
+        if self.tutorial.is_finished:
+            self.end_tutorial()
+
     def update_boss(self, boss):
         """Những gì boss gây ra ngoài việc đi và bắn: rung lúc ra mắt, bốc khói, gọi Kamikaze."""
         if boss.is_intro():
@@ -736,6 +773,7 @@ def run():
     game.audio.open()
     game.renderer.prepare(game.walls)
     game.menu.prepare()
+    tutorial.prepare()
     try:
         play(game)
     except Exception as error:

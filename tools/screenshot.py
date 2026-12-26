@@ -6,7 +6,7 @@
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
 kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
 _hoi_lai và _hoi_thoat là bảng hỏi lại, _dem_nguoc là lúc đếm 3-2-1, _huong_dan_1 và _2 là hai trang hướng dẫn,
-_giua_dot là lúc nghỉ giữa hai đợt. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
+_giua_dot là lúc nghỉ giữa hai đợt, _tap_lai_1 và _2 là gợi ý của ván đầu tiên. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
 tròn lúc dưới nửa máu, và lúc chết.
 """
 import math
@@ -220,6 +220,21 @@ def build_crowded():
     return game
 
 
+def build_tutorial(stage):
+    """1: vừa vào ván đầu tiên, 2: đã đi và bắn xong, đang tới gần bụi cỏ."""
+    game = build_scene()
+    clear_field(game)
+    game.start(practice=True)
+    if stage == 2:
+        game.player.x, game.player.y = 1420, 900
+        game.player.angle_rad = 0
+        game.update(Command(fire=True), 16)
+        game.player_bullets.clear()
+    for _ in range(60 if stage == 2 else 5):
+        game.update(Command(), 16)
+    return game
+
+
 def save(game, path):
     for _ in range(30): # Đủ để bụi cỏ mờ hẳn
         game.draw()
@@ -242,6 +257,7 @@ def main():
         save(build_boss(stage), f"{name}_boss_{stage}{extension}")
     game = build_scene()
     game.end_time = END_SCREEN_DELAY
+    game.killer = "boss"
     game.score, game.enemies_killed, game.waves.number = 230, 24, 3
     game.storage.add_result(game.difficulty, 340, 4)
     for state, suffix in [("START_MENU", "_menu"), ("TANK_SELECT", "_chon_tank"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
@@ -249,6 +265,8 @@ def main():
         game.is_new_record = state == "VICTORY"
         save(game, name + suffix + extension)
     save_overlays(name, extension)
+    for stage in (1, 2):
+        save(build_tutorial(stage), f"{name}_tap_lai_{stage}{extension}")
 
 
 def save_overlays(name, extension):

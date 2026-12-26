@@ -56,6 +56,8 @@ def test_player_is_told_even_when_the_log_cannot_be_written(tmp_path, monkeypatc
 
 @pytest.mark.parametrize("moment", ["playing", "starting"])
 def test_real_program_reports_a_crash(tmp_path, moment):
+    (tmp_path / "BangBang").mkdir()
+    (tmp_path / "BangBang" / "save.json").write_text("{}") # Người đã chơi trước đây, không phải lần đầu mở game
     if moment == "playing":
         break_it = ("def draw(self):\n"
                     "    self.start(); self.score = 120; self.waves.number = 2\n"

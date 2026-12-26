@@ -247,13 +247,15 @@ CHARGE_SPEED_FACTOR = 0.8       # Đi chậm lại trong lúc tích lực
 
 # --- Các tank của người chơi. Thêm tank mới: thêm một mục, HUD và menu tự đọc theo ---
 # cooldown: mili giây giữa hai phát; body: ảnh thân, tô lại theo ramp (tối -> sáng) và phóng theo zoom;
-# mount: lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với size; plates: vẽ thêm giáp và mũi húc.
+# level: một nhãn trong TANK_LEVELS; mount: lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với size; plates: vẽ thêm giáp và mũi húc.
 # Mỗi kỹ năng: slot là phím (SPACE, E, Q, RMB = chuột phải), skill là tên kỹ năng viết trong tank.py
 DEFAULT_TANK = "balanced"
+FIRST_TANK, FIRST_DIFFICULTY = "heavy", "Dễ" # Chọn sẵn cho người mở game lần đầu, chưa có file lưu
+TANK_LEVELS = {"Dễ chơi": (112, 214, 124), "Trung bình": (255, 208, 92), "Khó": (255, 132, 112)} # Nhãn trên thẻ tank và màu
 MENU_STATES = ("START_MENU", "TANK_SELECT") # Các màn hình trước khi vào trận
 TANKS = {
     "balanced": {
-        "name": "Cân Bằng", "description": "Dễ làm quen, chỗ nào cũng xoay xở được.",
+        "name": "Cân Bằng", "level": "Trung bình", "description": "Không mạnh hẳn, không yếu hẳn: chỗ nào cũng xoay xở được.",
         "hp": PLAYER_MAX_HP, "speed": PLAYER_SPEED, "damage": PLAYER_BULLET_DAMAGE, "cooldown": NORMAL_SHOOT_COOLDOWN, "bullet_speed": BULLET_SPEED,
         "body": "player_body.png", "ramp": None, "zoom": 1.0, "mount": WIDE_BODY_MOUNT, "plates": False, "shot_sound": "shot_player",
         "skills": (
@@ -268,7 +270,7 @@ TANKS = {
         ),
     },
     "heavy": {
-        "name": "Thiết Giáp", "description": "Chậm mà lì. Lao thẳng vào giữa đám địch.",
+        "name": "Thiết Giáp", "level": "Dễ chơi", "description": "Chậm mà lì. Lao thẳng vào giữa đám địch.",
         "hp": 140, "speed": 1.5, "damage": 22, "cooldown": 500, "bullet_speed": BULLET_SPEED,
         "body": "player_body.png", "ramp": ((30, 34, 40), (104, 114, 126), (188, 198, 206), (250, 252, 255)), "zoom": 1.06, "mount": WIDE_BODY_MOUNT, "plates": True, "shot_sound": "shot_heavy",
         "skills": (
@@ -283,7 +285,7 @@ TANKS = {
         ),
     },
     "scout": {
-        "name": "Tốc Chiến", "description": "Nhanh và bắn liên tục, nhưng rất mỏng.",
+        "name": "Tốc Chiến", "level": "Khó", "description": "Nhanh và bắn liên tục, nhưng rất mỏng.",
         "hp": 80, "speed": 2.6, "damage": 9, "cooldown": 170, "bullet_speed": BULLET_SPEED,
         "body": "kamikaze_body.png", "ramp": ((44, 16, 4), (184, 82, 12), (252, 164, 52), (255, 242, 208)), "zoom": 1.3, "mount": 24 / SPRITE_SIZE * 1.3, "plates": False, "shot_sound": "shot_light",
         "skills": (
@@ -298,7 +300,7 @@ TANKS = {
         ),
     },
     "marksman": {
-        "name": "Xạ Thủ", "description": "Đạn nhanh và đau, đánh tốt nhất từ xa.",
+        "name": "Xạ Thủ", "level": "Trung bình", "description": "Đạn nhanh và đau, đánh tốt nhất từ xa.",
         "hp": 100, "speed": 2.0, "damage": 20, "cooldown": 380, "bullet_speed": 11,
         "body": "enemy_body.png", "ramp": ((26, 12, 44), (98, 50, 158), (180, 128, 238), (246, 236, 255)), "zoom": 1.32, "mount": ENEMY_BODY_MOUNT * 1.32, "plates": False, "shot_sound": "shot_marksman",
         "skills": (

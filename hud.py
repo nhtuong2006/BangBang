@@ -6,6 +6,7 @@ from assets import Sprite, shared_sprite
 from base_tank import visible_tanks
 from game_clock import game_clock
 from tanks import TANK_TYPES
+from tutorial import find_nearest_bush
 from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, TITLE_GOLD, TITLE_RED, WARNING_COLOR,
                 blit_center, get_hp_color, get_icon, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
 
@@ -90,6 +91,8 @@ class Hud:
         if game.player.hp > 0:
             panels.append(("vitals", VITALS_RECT, lambda surface, rect: self.draw_vitals(surface, rect, game.player)))
             panels.append(("skills", SKILLS_RECT, lambda surface, rect: self.draw_skills(surface, rect, game.player)))
+        if game.tutorial:
+            panels += game.tutorial.get_panels()
         return panels
 
     def draw(self, screen, game):
@@ -104,6 +107,8 @@ class Hud:
             self.draw_panel(screen, name, rect, paint, rect.collidelist(areas) != -1)
         if game.player.hp > 0 and self.get_warning():
             self.draw_warning(screen)
+        if game.tutorial and "bush" in game.tutorial.waiting:
+            self.draw_bush_pointer(screen, game, camera)
         if game.waves.is_break(game_clock.get_ticks()):
             self.draw_banner(screen, game.waves)
         boss = game.get_boss()
@@ -236,6 +241,21 @@ class Hud:
         for image, y in lines:
             image.set_alpha(int(255 * max(0, fade)))
             blit_center(screen, image, (WIDTH // 2, y))
+
+    def draw_bush_pointer(self, screen, game, camera):
+        """Mũi tên xanh chỉ tới bụi cỏ gần nhất: nhún trên bụi nếu đã thấy bụi, không thì nằm cạnh xe."""
+        player, bush = game.player, find_nearest_bush(game.player, game.bushes)
+        if not bush:
+            return
+        arrow = shared_sprite("bush arrow", lambda: build_arrow((14, 44, 18), (128, 240, 120)))
+        x, y = bush.rect.centerx - camera[0], bush.rect.centery - camera[1]
+        bob = 6 * math.sin(game_clock.get_ticks() / 160)
+        if screen.get_rect().inflate(-80, -120).collidepoint(x, y):
+            arrow.draw(screen, x, y - bush.leaf_rect.height // 2 - 24 + bob, 90)
+        else:
+            angle = math.atan2(bush.rect.centery - player.y, bush.rect.centerx - player.x)
+            reach = PLAYER_RING_RADIUS + 34 + bob
+            arrow.draw(screen, player.x - camera[0] + math.cos(angle) * reach, player.y - camera[1] + math.sin(angle) * reach, math.degrees(angle))
 
     def draw_warning(self, screen):
         text = get_text("Không đủ năng lượng", 16, (255, 190, 180))
@@ -375,14 +395,14 @@ def get_crosshair():
     return shared_sprite("crosshair", lambda: smooth_image((36, 36), (8, 20, 16), paint))
 
 
-def build_arrow():
-    """Mũi tên đỏ hướng sang phải."""
+def build_arrow(dark=(44, 4, 6), bright=(255, 74, 62)):
+    """Mũi tên hướng sang phải, mặc định màu đỏ để chỉ địch."""
     def paint(big):
         s = big.get_width()
-        for color, grow in (((44, 4, 6), 0), ((255, 74, 62), 0.09)):
+        for color, grow in ((dark, 0), (bright, 0.09)):
             pygame.draw.polygon(big, color, [(s * (0.98 - 1.6 * grow), s * 0.5), (s * (0.12 + grow), s * (0.08 + 1.5 * grow)),
                                              (s * (0.34 + grow), s * 0.5), (s * (0.12 + grow), s * (0.92 - 1.5 * grow))])
-    return Sprite(smooth_image((ARROW_SIZE, ARROW_SIZE), (44, 4, 6), paint))
+    return Sprite(smooth_image((ARROW_SIZE, ARROW_SIZE), dark, paint))
 
 
 def get_energy_badge():
