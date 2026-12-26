@@ -13,6 +13,8 @@ from item import Item
 from bush import Bush
 from effects import Explosion
 from fx import Effects
+from audio import Audio
+from storage import Storage, get_save_path
 from ai import BotBrain, World
 from pathfinding import NavMap
 from waves import Waves
@@ -70,8 +72,10 @@ WRECK_TIME = 1300 # Xác boss biến mất trong vụ nổ to nhất
 class Game:
     """Toàn bộ trạng thái của một phiên chơi: xử lý sự kiện, cập nhật logic và vẽ."""
 
-    def __init__(self, screen, rng=None):
+    def __init__(self, screen, rng=None, storage=None):
         self.screen = screen
+        self.storage = storage or Storage() # Không truyền vào thì cài đặt và kỷ lục chỉ nằm trong bộ nhớ
+        self.audio = Audio(self.storage)    # Im lặng cho tới khi main() gọi audio.open()
         self.renderer = Renderer(screen)
         self.fx = Effects()
         self.hud = Hud()
@@ -113,30 +117,57 @@ class Game:
         self.blasts_left = []
         self.tracks = []
         self.fx.clear()
+        self.audio.clear()
         self.hud.clear()
+        self.is_recorded = False    # Kết quả ván này đã được ghi vào kỷ lục chưa
+        self.is_new_record = False
 
     # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
     def start(self):
         self.reset()
         self.game_state = "PLAYING"
+        self.audio.click()
+
+    def pause(self):
+        self.game_state = "PAUSED"
+        self.audio.click()
 
     def resume(self):
         self.game_state = "PLAYING"
+        self.audio.click()
 
     def go_to_menu(self):
+        self.record_result()
         self.game_state = "START_MENU"
+        self.audio.click()
 
     def quit(self):
+        self.record_result()
         self.running = False
 
     def set_difficulty(self, name):
         self.difficulty = name
+        self.audio.click()
+
+    def toggle_mute(self):
+        self.audio.toggle_mute()
+        self.storage.save()
+        self.audio.click()
+
+    def record_result(self):
+        """Ghi kết quả ván vừa xong hoặc bị bỏ dở. Mỗi ván chỉ ghi một lần."""
+        if self.is_recorded or self.game_state == "START_MENU":
+            return
+        self.is_recorded = True
+        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number)
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
             self.quit()
         elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
             pygame.display.toggle_fullscreen()
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_m:
+            self.toggle_mute()
         self.menu.handle_event(event)
 
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
@@ -154,7 +185,7 @@ class Game:
         elif self.game_state == "PLAYING":
             # Các phím điều khiển xe do PlayerInput xử lý
             if event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE: # Nhấn ESC để Tạm dừng
-                self.game_state = "PAUSED"
+                self.pause()
 
         # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
         elif self.game_state == "PAUSED":
@@ -241,9 +272,13 @@ class Game:
         if self.game_state == "PLAYING":
             game_clock.tick(dt)
             self.update_playing(command)
+            if self.game_state in ["GAME_OVER", "VICTORY"]:
+                self.record_result()
+        self.audio.update(self, dt)
 
     def add_explosion(self, x, y, big=False):
         self.fx.explosion(x, y)
+        self.audio.explosion(x, y, self.player, big)
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
             self.explosions.append(Explosion(x, y, self.big_explosion_frames if big else self.explosion_frames))
 
@@ -254,7 +289,10 @@ class Game:
         source: loại địch gây ra, để thống kê.
         """
         player = self.player
-        if player.hp <= 0 or player.is_shielded or player.is_invincible:
+        if player.hp <= 0:
+            return
+        if player.is_shielded or player.is_invincible:
+            self.audio.blocked()
             return
         amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] + 0.5)
         self.damage_taken[source] += min(player.hp, amount)
@@ -262,6 +300,7 @@ class Game:
         self.fx.tank_hit(player)
         self.fx.add_shake(SHAKE_DAMAGE)
         self.fx.hurt(source_angle)
+        self.audio.hurt()
         self.fx.damage_number(player, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
@@ -277,11 +316,21 @@ class Game:
                 self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
     def update_playing(self, command):
+        was_warned = self.hud.get_warning()
         self.hud.check_energy(self.player, command.skills)
+        if self.hud.get_warning() != was_warned:
+            if self.hud.get_warning(): # Giữ phím thì chỉ kêu một lần
+                self.audio.no_energy()
+        was_dashing, was_shielded = self.player.is_dashing, self.player.is_shielded
         new_bullets = self.player.update(command, self.walls, self.tracks)
+        if self.player.is_dashing and not was_dashing:
+            self.audio.dash()
+        if self.player.is_shielded and not was_shielded:
+            self.audio.shield()
         self.player_bullets.extend(new_bullets)
         if new_bullets: # Bắn chùm cũng chỉ chớp lửa một lần
             self.fx.shot(self.player, new_bullets[0])
+            self.audio.player_shot(new_bullets)
         if self.player.is_dashing:
             self.fx.dash_trail(self.player)
 
@@ -332,6 +381,7 @@ class Game:
             self.enemy_bullets.extend(new_bullets)
             if new_bullets:
                 self.fx.shot(enemy, new_bullets[0])
+                self.audio.enemy_shot(enemy, self.player)
 
             if isinstance(enemy, KamikazeEnemy):
                 dist_to_player = math.hypot(self.player.x - enemy.x, self.player.y - enemy.y)
@@ -360,6 +410,7 @@ class Game:
                     if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
                         self.fx.damage_number(enemy, str(PLAYER_BULLET_DAMAGE), WHITE)
                     self.fx.tank_hit(enemy)
+                    self.audio.enemy_hit(enemy, self.player)
                     hit_something = True
                     if enemy.controller:
                         enemy.controller.on_hit(bullet, current_time)
@@ -381,6 +432,7 @@ class Game:
                 self.player_bullets.remove(bullet)
             elif bullet.is_blocked(self.walls):
                 self.fx.wall_hit(bullet, self.walls)
+                self.audio.wall_hit(bullet, self.player)
                 self.player_bullets.remove(bullet)
 
         for item in self.items[:]:
@@ -398,6 +450,7 @@ class Game:
                         self.player.invincible_start_time = current_time
                     self.items.remove(item)
                     self.fx.pickup(item.x, item.y, PICKUP_TEXTS[item.item_type], item.get_color())
+                    self.audio.pickup(item.item_type)
 
         for bullet in self.enemy_bullets[:]:
             bullet.move()
@@ -412,9 +465,11 @@ class Game:
                 self.enemy_bullets.remove(bullet)
             elif bullet.is_blocked(self.walls):
                 self.fx.wall_hit(bullet, self.walls)
+                self.audio.wall_hit(bullet, self.player)
                 self.enemy_bullets.remove(bullet)
 
         self.hud.update(self.player)
+        self.audio.update_warnings(self)
 
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
         if self.player.hp <= 0:
@@ -470,6 +525,7 @@ class Game:
             self.game_state = "VICTORY"
             return
         self.waves.start_next(now)
+        self.audio.wave_cleared()
         self.next_spawn_time = self.waves.break_until
         self.enemy_bullets.clear()
         player = self.player
@@ -502,12 +558,15 @@ class Game:
 
 
 def main():
+    # Phải đặt trước pygame.init(): bộ đệm nhỏ để tiếng bắn không bị trễ
+    pygame.mixer.pre_init(44100, -16, 2, AUDIO_BUFFER, allowedchanges=0)
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED) # SCALED: F11 phóng to đúng tỉ lệ, chuột tự đổi tọa độ
     pygame.display.set_caption("Game Bắn Tank 2D - Menu & Luồng Game")
     clock = pygame.time.Clock()
 
-    game = Game(screen)
+    game = Game(screen, storage=Storage(get_save_path()))
+    game.audio.open()
     game.renderer.prepare(game.walls)
     player_input = PlayerInput()
     dt = 0

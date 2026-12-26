@@ -68,6 +68,21 @@ END_SCREEN_DELAY = 700          # Hết trận chờ bấy lâu mới hiện b�
 ENERGY_WARNING_TIME = 900       # Dòng "Không đủ năng lượng" hiện bao lâu
 
 # ==========================================
+# ÂM THANH
+# ==========================================
+DEFAULT_MUSIC_VOLUME = 0.5
+DEFAULT_EFFECTS_VOLUME = 0.8
+AUDIO_BUFFER = 512              # Số mẫu trong bộ đệm: nhỏ thì tiếng ra ngay (khoảng 12 ms), nhỏ quá thì rè
+FULL_VOLUME_RANGE = 200         # Trong khoảng này nghe to hết cỡ
+HEARING_RANGE = 1300            # Xa hơn thì không nghe thấy
+PAN_RANGE = 600                 # Lệch ngang chừng này thì nghe rõ một bên
+MAX_PAN = 0.75                  # Bên kia vẫn nghe được một chút
+MUSIC_FADE_TIME = 1200          # Chuyển bài mờ dần trong bao lâu
+PAUSED_MUSIC_VOLUME = 0.35      # Nhạc nhỏ lại khi tạm dừng
+KAMIKAZE_BEEP_RANGE = 480       # Kamikaze gần hơn mức này thì bíp, càng gần càng dồn
+HEARTBEAT_INTERVAL = 950
+
+# ==========================================
 # CÂN BẰNG GAME (thời gian: mili giây, tốc độ: pixel/khung hình)
 # ==========================================
 
