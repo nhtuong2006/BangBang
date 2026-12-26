@@ -183,7 +183,7 @@ class Audio:
     # Nhạc
     # ------------------------------------------------------------------
     def choose_track(self, game):
-        if game.game_state == "START_MENU":
+        if game.game_state in MENU_STATES:
             return "music_menu"
         if game.game_state in ("PLAYING", "PAUSED"):
             return "music_boss" if game.get_boss() or game.wreck else "music_battle"

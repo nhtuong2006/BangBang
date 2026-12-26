@@ -246,6 +246,7 @@ CHARGE_SPEED_FACTOR = 0.8       # Đi chậm lại trong lúc tích lực
 # mount: lỗ đặt tháp pháo lùi sau tâm xe bao nhiêu so với size; plates: vẽ thêm giáp và mũi húc.
 # Mỗi kỹ năng: slot là phím (SPACE, E, Q, RMB = chuột phải), skill là tên kỹ năng viết trong tank.py
 DEFAULT_TANK = "balanced"
+MENU_STATES = ("START_MENU", "TANK_SELECT") # Các màn hình trước khi vào trận
 TANKS = {
     "balanced": {
         "name": "Cân Bằng", "description": "Dễ làm quen, chỗ nào cũng xoay xở được.",

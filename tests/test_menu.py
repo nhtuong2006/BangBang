@@ -41,6 +41,8 @@ def test_start_button_begins_a_new_match(game):
     game.game_state = "START_MENU"
     game.score = 90
     click(game, "Bắt đầu")
+    assert game.game_state == "TANK_SELECT"
+    click(game, "Vào trận")
     assert game.game_state == "PLAYING" and game.score == 0
 
 
@@ -80,7 +82,8 @@ def test_end_buttons(game, state):
 
 def test_keys_shown_on_buttons_do_the_same_thing(game):
     """Phím cũ và nút phải luôn đi cùng nhau."""
-    for state, key, expected in [("START_MENU", pygame.K_RETURN, "PLAYING"), ("PAUSED", pygame.K_ESCAPE, "PLAYING"),
+    for state, key, expected in [("START_MENU", pygame.K_RETURN, "TANK_SELECT"), ("TANK_SELECT", pygame.K_RETURN, "PLAYING"),
+                                 ("TANK_SELECT", pygame.K_ESCAPE, "START_MENU"), ("PAUSED", pygame.K_ESCAPE, "PLAYING"),
                                  ("PAUSED", pygame.K_c, "PLAYING"), ("PAUSED", pygame.K_q, "START_MENU"),
                                  ("GAME_OVER", pygame.K_r, "PLAYING"), ("VICTORY", pygame.K_q, "START_MENU")]:
         game.game_state = state
@@ -155,7 +158,7 @@ def test_end_panel_waits_for_the_explosion(game):
 
 # --- Hình ảnh ---
 
-@pytest.mark.parametrize("state", ["START_MENU", "PAUSED", "GAME_OVER", "VICTORY"])
+@pytest.mark.parametrize("state", ["START_MENU", "TANK_SELECT", "PAUSED", "GAME_OVER", "VICTORY"])
 def test_buttons_fit_and_do_not_overlap(game, state):
     finish(game, state)
     rects = [b.rect for b in game.menu.get_buttons()]
@@ -165,7 +168,7 @@ def test_buttons_fit_and_do_not_overlap(game, state):
         assert rect.collidelist(rects[i + 1:]) == -1
 
 
-@pytest.mark.parametrize("state", ["START_MENU", "PAUSED", "GAME_OVER", "VICTORY"])
+@pytest.mark.parametrize("state", ["START_MENU", "TANK_SELECT", "PAUSED", "GAME_OVER", "VICTORY"])
 def test_screens_are_built_once(game, monkeypatch, state):
     finish(game, state)
     game.draw()

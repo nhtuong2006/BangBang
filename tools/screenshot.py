@@ -2,7 +2,7 @@
 
     python tools/screenshot.py [tên file, mặc định anh_chup.png]
 
-Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _tam_dung, _thua, _thang là các
+Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _chon_tank, _tam_dung, _thua, _thang là các
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
 kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
 _giua_dot là lúc nghỉ giữa hai đợt. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
@@ -243,7 +243,7 @@ def main():
     game.end_time = END_SCREEN_DELAY
     game.score, game.enemies_killed, game.waves.number = 230, 24, 3
     game.storage.add_result(game.difficulty, 340, 4)
-    for state, suffix in [("START_MENU", "_menu"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
+    for state, suffix in [("START_MENU", "_menu"), ("TANK_SELECT", "_chon_tank"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
         game.game_state = state
         game.is_new_record = state == "VICTORY"
         save(game, name + suffix + extension)

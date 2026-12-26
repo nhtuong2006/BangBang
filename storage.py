@@ -23,6 +23,10 @@ def _number(value, low, high, default):
     return value if low <= value <= high else default
 
 
+def _tank(value):
+    return value if isinstance(value, str) and value in TANKS else DEFAULT_TANK
+
+
 class Storage:
     """path=None: chỉ giữ trong bộ nhớ, dùng cho test và các công cụ để không đụng tới file thật."""
 
@@ -32,6 +36,7 @@ class Storage:
         self.music_volume = _number(data.get("music"), 0, 1, DEFAULT_MUSIC_VOLUME)
         self.effects_volume = _number(data.get("effects"), 0, 1, DEFAULT_EFFECTS_VOLUME)
         self.muted = data.get("muted") is True
+        self.tank = _tank(data.get("tank"))     # Tank chọn lần trước
         saved = data.get("records")
         saved = saved if isinstance(saved, dict) else {}
         self.records = {}
@@ -40,6 +45,15 @@ class Storage:
             record = record if isinstance(record, dict) else {}
             self.records[name] = {"score": int(_number(record.get("score"), 0, 10 ** 9, 0)),
                                   "wave": int(_number(record.get("wave"), 0, len(WAVES), 0))}
+        # Điểm cao nhất và đợt xa nhất có thể do hai tank khác nhau. Để riêng khỏi records nên file cũ vẫn đọc
+        # được, và bản game cũ cũng đọc được file mới. File cũ chưa ghi tank: hồi đó chỉ có Cân Bằng
+        saved = data.get("record_tanks")
+        saved = saved if isinstance(saved, dict) else {}
+        self.record_tanks = {}
+        for name in DIFFICULTIES:
+            used = saved.get(name)
+            used = used if isinstance(used, dict) else {}
+            self.record_tanks[name] = {"score": _tank(used.get("score")), "wave": _tank(used.get("wave"))}
 
     def _read(self):
         if self.path is None:
@@ -54,7 +68,8 @@ class Storage:
     def save(self):
         if self.path is None:
             return
-        data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "records": self.records}
+        data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "tank": self.tank,
+                "records": self.records, "record_tanks": self.record_tanks}
         temporary = self.path + ".tmp"
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -64,12 +79,20 @@ class Storage:
         except OSError as error:
             print(f"Cảnh báo: Không lưu được cài đặt ({error}).")
 
-    def add_result(self, difficulty, score, wave):
+    def set_tank(self, tank):
+        if tank != self.tank:
+            self.tank = tank
+            self.save()
+
+    def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK):
         """Ghi nhận một ván. True nếu phá kỷ lục điểm hoặc tới đợt xa hơn trước."""
         record = self.records[difficulty]
         # Ván đầu tiên luôn tới đợt 1, chưa phải thành tích
         is_new = score > record["score"] or wave > max(1, record["wave"])
         if is_new or wave > record["wave"]:
-            record["score"], record["wave"] = max(score, record["score"]), max(wave, record["wave"])
+            for name, value in (("score", score), ("wave", wave)):
+                if value > record[name]:
+                    record[name] = value
+                    self.record_tanks[difficulty][name] = tank
             self.save()
         return is_new

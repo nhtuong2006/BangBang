@@ -289,13 +289,13 @@ class Tank(BaseTank):
             elif self.kind.ramp:
                 image = recolor(image, self.kind.ramp)
             return Sprite(add_plates(image, self.kind.ramp) if self.kind.plates else image, rotate=rotate_body)
-        return shared_sprite(("player body", self.kind.id), create)
+        return shared_sprite(("player body", self.kind.id, self.size), create)
 
     def load_turret(self):
         if self.kind.ramp is None:
             return super().load_turret()
         plain = super().load_turret()
-        return shared_sprite(("player turret", self.kind.id), lambda: Sprite(recolor(plain.image, self.kind.ramp), plain.pivot))
+        return shared_sprite(("player turret", self.kind.id, self.size), lambda: Sprite(recolor(plain.image, self.kind.ramp), plain.pivot))
 
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x

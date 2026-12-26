@@ -14,6 +14,8 @@ Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Spac
 
 Boss không bị đẩy lùi và chỉ chậm đi tối đa 30%.
 
+Bấm "Bắt đầu" để mở màn chọn tank: xem chỉ số từng xe, rê chuột vào biểu tượng kỹ năng để đọc giải thích. Game nhớ tank bạn chọn lần trước.
+
 Cơ chế Chiến thuật:
 
 🌿 Bụi cỏ tàng hình (Stealth): Ẩn mình trong bụi cỏ để khiến kẻ địch mất dấu. Tuy nhiên, nếu bạn bắn súng sẽ bị lộ vị trí trong 1 giây.
@@ -54,7 +56,7 @@ Dễ nhìn khi chiến đấu:
 
 🔊 Mỗi loại súng một tiếng riêng, tiếng ở xa thì nhỏ hơn và lệch trái/phải theo vị trí. Có cảnh báo khi sniper ngắm, Kamikaze lao tới (bíp dồn dần), boss tụ đòn và khi bạn sắp hết máu. Nhạc nền đổi theo menu, chiến đấu và boss. Địch nấp trong bụi không bị lộ vị trí qua tiếng. Máy không có loa thì game vẫn chạy, chỉ im lặng.
 
-🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng độ khó. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
+🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng độ khó, kèm tank đã dùng. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
 
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
@@ -74,6 +76,7 @@ Bật/tắt toàn màn hình |	F11
 Tắt/mở tiếng |	M
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
+Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
 
 🛠 Yêu cầu hệ thống
 Python 3.x
@@ -93,10 +96,6 @@ Chạy game:
 Bash
 python main.py
 
-Chọn tank (tạm thời, tới khi có màn chọn tank): thêm số 1-4 theo thứ tự Cân Bằng, Thiết Giáp, Tốc Chiến, Xạ Thủ:
-Bash
-python main.py 2
-
 📁 Cấu trúc thư mục
 main.py: Tệp thực thi chính, quản lý luồng game.
 menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
@@ -115,6 +114,7 @@ storage.py: Lưu cài đặt và kỷ lục vào thư mục người dùng.
 sounds/: Các file .wav do tools/make_sounds.py tạo ra, không tải từ đâu về.
 tank.py: Xe của người chơi và các kỹ năng.
 tanks.py: Đọc bảng TANKS trong settings.py. Thêm tank mới từ các kỹ năng có sẵn chỉ cần thêm một mục vào TANKS; kỹ năng hoàn toàn mới thì viết thêm trong tank.py.
+tank_cards.py: Các thẻ và ô giải thích kỹ năng ở màn chọn tank.
 gadgets.py: Mìn và bẫy đặt trên đất.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.

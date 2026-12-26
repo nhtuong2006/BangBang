@@ -113,7 +113,7 @@ def test_crosshair_only_while_playing(game, monkeypatch, state, own_crosshair):
 
 # --- Toàn màn hình ---
 
-@pytest.mark.parametrize("state", ["START_MENU", "PLAYING", "PAUSED", "GAME_OVER", "VICTORY"])
+@pytest.mark.parametrize("state", ["START_MENU", "TANK_SELECT", "PLAYING", "PAUSED", "GAME_OVER", "VICTORY"])
 def test_f11_toggles_fullscreen_everywhere(game, monkeypatch, state):
     calls = []
     monkeypatch.setattr(pygame.display, "toggle_fullscreen", lambda: calls.append(1))

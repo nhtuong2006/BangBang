@@ -11,6 +11,8 @@ from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
 from renderer import Renderer
 from tank import Tank
+from tank_cards import build_cards, draw_tip, get_tip
+from tanks import TANK_TYPES
 from ui import (DISABLED_COLOR, GOLD, PANEL_COLOR, SCALE, TITLE_GOLD, TITLE_RED, TITLE_WHITE,
                 blit_center, get_text, get_title, rounded_box, smooth_image)
 
@@ -18,6 +20,7 @@ GREEN_BUTTON = (52, 142, 66)
 RED_BUTTON = (142, 58, 50)
 DARK_BUTTON = (44, 56, 52)
 CENTER = WIDTH // 2
+SELECT_HINT = "Bấm vào thẻ, phím số hoặc phím ← → để chọn. Rê chuột vào biểu tượng kỹ năng để xem giải thích"
 
 
 class Button:
@@ -87,9 +90,12 @@ class Menu:
         self.sliders = {"START_MENU": volume_sliders(606), "PAUSED": volume_sliders(536)}
         end_buttons = [Button("Chơi lại", "R", (CENTER, 440), big, GREEN_BUTTON, game.start),
                        Button("Về menu", "Q", (CENTER, 510), small, DARK_BUTTON, game.go_to_menu)]
+        self.cards = build_cards(game.set_tank, lambda: game.tank)
         self.buttons = {
+            "TANK_SELECT": self.cards + [Button("Quay lại", "ESC", (CENTER - 168, 660), (220, 58), DARK_BUTTON, game.go_to_menu),
+                                         Button("Vào trận", "ENTER", (CENTER + 118, 660), big, GREEN_BUTTON, game.start)],
             "START_MENU": [difficulty_button(i, name) for i, name in enumerate(DIFFICULTIES)] + [
-                Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.start),
+                Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.choose_tank),
                 Button("Thoát", "ESC", (CENTER, 530), small, RED_BUTTON, game.quit), mute_button(688)],
             "PAUSED": [Button("Tiếp tục", "ESC", (CENTER, 400), big, GREEN_BUTTON, game.resume),
                        Button("Về menu", "Q", (CENTER, 470), small, DARK_BUTTON, game.go_to_menu), mute_button(620)],
@@ -141,7 +147,27 @@ class Menu:
         record = self.game.storage.records[self.game.difficulty]
         if not record["wave"]:
             return f"Chưa có kỷ lục mức {self.game.difficulty}"
-        return f"Kỷ lục mức {self.game.difficulty}: {record['score']} điểm, tới đợt {record['wave']}/{len(WAVES)}"
+        used = self.game.storage.record_tanks[self.game.difficulty]
+        score, wave = f"{record['score']} điểm", f"tới đợt {record['wave']}/{len(WAVES)}"
+        by_score, by_wave = (TANK_TYPES[used[name]].name for name in ("score", "wave"))
+        if not record["score"] or by_score == by_wave:
+            return f"Kỷ lục mức {self.game.difficulty}: {score}, {wave} ({by_wave})"
+        return f"Kỷ lục mức {self.game.difficulty}: {score} ({by_score}), {wave} ({by_wave})"
+
+    def prepare(self):
+        """Dựng sẵn các thẻ tank để mở màn chọn tank không bị khựng."""
+        for card in self.cards:
+            for hovered in (True, False):
+                for selected in (True, False):
+                    card.get_image(hovered, selected)
+            for skill in card.kind.skills:
+                get_tip(skill)
+
+    def find_skill(self, position):
+        """(kỹ năng, ô của nó) dưới con chuột ở màn chọn tank."""
+        if self.game.game_state != "TANK_SELECT":
+            return None
+        return next(filter(None, (card.find_skill(position) for card in self.cards)), None)
 
     # --- Vẽ ---
     def draw(self, screen):
@@ -153,6 +179,12 @@ class Menu:
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
             blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 332))
             blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 415))
+        elif state == "TANK_SELECT":
+            screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
+            screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
+            blit_center(screen, get_title("CHỌN TANK", 50, TITLE_GOLD), (CENTER, 58))
+            blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 108))
+            blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 716))
         elif state in ("PAUSED", "GAME_OVER", "VICTORY"):
             screen.blit(shared_sprite("dim", build_dim), (0, 0))
             if state == "PAUSED":
@@ -175,6 +207,9 @@ class Menu:
         for slider in self.get_sliders():
             active = slider is self._dragging or slider.area.collidepoint(pygame.mouse.get_pos())
             slider.draw(screen, active, self.game.storage.muted)
+        pointed = self.find_skill(pygame.mouse.get_pos())
+        if pointed:
+            draw_tip(screen, *pointed)
 
     def draw_panel(self, screen, center_y, height):
         blit_center(screen, rounded_box((500, height), 22, (*PANEL_COLOR[:3], 225), (150, 170, 150, 170)), (CENTER, center_y))

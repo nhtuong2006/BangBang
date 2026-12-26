@@ -29,6 +29,10 @@ from ui import GOLD, HP_COLOR
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
 
+# Phím chọn tank, theo thứ tự trong TANKS
+TANK_KEYS = [(pygame.K_1 + i, pygame.K_KP1 + i) for i in range(9)]
+ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
+
 # Loại xuất hiện nhiều lần thì dễ được chọn hơn. Boss chỉ ra theo WAVES nên không nằm ở đây
 ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
 
@@ -84,7 +88,7 @@ class Game:
         self.menu = Menu(self)
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
-        self.tank = DEFAULT_TANK    # Loại tank người chơi đang chọn, xem TANKS trong settings.py
+        self.tank = self.storage.tank # Loại tank người chơi đang chọn, xem TANKS trong settings.py
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
         self.explosion_frames = [load_image(f'explosion{i}.png', (EXPLOSION_SIZE, EXPLOSION_SIZE)) for i in range(1, 9)]
@@ -127,7 +131,17 @@ class Game:
         self.is_new_record = False
 
     # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
+    def choose_tank(self):
+        """Mở màn chọn tank."""
+        self.game_state = "TANK_SELECT"
+        self.audio.click()
+
+    def set_tank(self, name):
+        self.tank = name
+        self.audio.click()
+
     def start(self):
+        self.storage.set_tank(self.tank) # Lần sau mở game vẫn chọn sẵn tank này
         self.reset()
         self.game_state = "PLAYING"
         self.audio.click()
@@ -160,10 +174,10 @@ class Game:
 
     def record_result(self):
         """Ghi kết quả ván vừa xong hoặc bị bỏ dở. Mỗi ván chỉ ghi một lần."""
-        if self.is_recorded or self.game_state == "START_MENU":
+        if self.is_recorded or self.game_state in MENU_STATES:
             return
         self.is_recorded = True
-        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number)
+        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id)
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -177,13 +191,28 @@ class Game:
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
         if self.game_state == "START_MENU":
             if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_RETURN: # Nhấn ENTER để vào chơi
-                    self.start()
+                if event.key in ENTER_KEYS: # Nhấn ENTER để sang màn chọn tank
+                    self.choose_tank()
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
                     self.quit()
                 for name, keys in zip(DIFFICULTIES, DIFFICULTY_KEYS):
                     if event.key in keys:
                         self.set_difficulty(name)
+
+        # MÀN CHỌN TANK (TANK_SELECT)
+        elif self.game_state == "TANK_SELECT":
+            if event.type == pygame.KEYDOWN:
+                tanks = list(TANK_TYPES)
+                if event.key in ENTER_KEYS:
+                    self.start()
+                elif event.key == pygame.K_ESCAPE:
+                    self.go_to_menu()
+                elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+                    step = 1 if event.key == pygame.K_RIGHT else -1
+                    self.set_tank(tanks[(tanks.index(self.tank) + step) % len(tanks)])
+                for name, keys in zip(tanks, TANK_KEYS):
+                    if event.key in keys:
+                        self.set_tank(name)
 
         # 2. XỬ LÝ SỰ KIỆN: KHI ĐANG CHƠI (PLAYING)
         elif self.game_state == "PLAYING":
@@ -609,7 +638,7 @@ class Game:
         return camera_x, camera_y
 
     def draw(self):
-        if self.game_state != "START_MENU":
+        if self.game_state not in MENU_STATES:
             self.renderer.draw(self)
             if self.game_state in ["PLAYING", "PAUSED"]:
                 self.hud.draw(self.screen, self)
@@ -630,10 +659,9 @@ def main():
     clock = pygame.time.Clock()
 
     game = Game(screen, storage=Storage(get_save_path()))
-    if len(sys.argv) > 1: # Tạm thời, tới khi có màn chọn tank: python main.py 2
-        game.tank = list(TANK_TYPES)[int(sys.argv[1]) - 1]
     game.audio.open()
     game.renderer.prepare(game.walls)
+    game.menu.prepare()
     player_input = PlayerInput()
     dt = 0
     while game.running:

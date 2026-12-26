@@ -29,6 +29,7 @@ def test_menu_keys_choose_difficulty(game, key, name):
 def test_difficulty_is_kept_when_replaying(game):
     game.game_state = "START_MENU"
     press(game, pygame.K_3)
+    press(game, pygame.K_RETURN) # Sang màn chọn tank
     press(game, pygame.K_RETURN)
     game.game_state = "GAME_OVER"
     press(game, pygame.K_r)
