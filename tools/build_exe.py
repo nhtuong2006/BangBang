@@ -39,8 +39,10 @@ PHÍM
 Di chuyển: W A S D hoặc phím mũi tên      Ngắm: chuột      Bắn: chuột trái (giữ để bắn liên tục)
 Kỹ năng: Space, E, Q, chuột phải (mỗi tank một bộ khác nhau, xem ở màn chọn tank)
 Tạm dừng: ESC      Toàn màn hình: F11      Tắt tiếng: M
+Xem hướng dẫn: H (ở menu hoặc lúc tạm dừng)      Chơi lại: R (lúc tạm dừng)
 
 Kỷ lục và cài đặt nằm ở %APPDATA%\\BangBang\\save.json, chép bản game mới đè lên cũng không mất.
+Nếu game gặp lỗi và tự đóng, hãy gửi file crash.log ở cùng chỗ đó cho tác giả.
 """
 
 
