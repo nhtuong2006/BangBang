@@ -73,6 +73,7 @@ class Renderer:
             if wall.rect.colliderect(view):
                 wall.draw(screen, camera_x, camera_y)
         for item in game.items:
+            self.add_glow(item.x - camera_x, item.y - camera_y, 34, ITEM_GLOW[item.item_type])
             item.draw(screen, camera_x, camera_y)
         for tank in tanks:
             tank.draw(screen, camera_x, camera_y)
@@ -82,9 +83,12 @@ class Renderer:
         for enemy in game.enemies: # Tia ngắm vẫn hiện khi địch nấp, để người chơi kịp né
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
         for bullet in game.player_bullets + game.enemy_bullets:
+            self.add_glow(bullet.x - camera_x, bullet.y - camera_y, *bullet.GLOW)
             bullet.draw(screen, camera_x, camera_y)
         fx.draw_flashes(screen, camera_x, camera_y)
         for explosion in game.explosions:
+            self.add_glow(explosion.x - camera_x, explosion.y - camera_y, EXPLOSION_SIZE,
+                          explosion_glow_color(explosion.current_frame))
             explosion.draw(screen, camera_x, camera_y)
         fx.draw_particles(screen, camera_x, camera_y)
 
