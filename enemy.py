@@ -5,6 +5,7 @@ from game_clock import game_clock
 from base_tank import BaseTank
 from bullet import Bullet, SniperBullet
 from command import BOOST
+from ui import ENEMY_HP_COLOR
 
 class EnemyTank(BaseTank):
     BODY_IMAGE = 'enemy_body.png'
@@ -54,9 +55,7 @@ class EnemyTank(BaseTank):
         self.draw_turret(surface, draw_x, draw_y)
 
     def draw_bars(self, surface, offset_x, offset_y):
-        draw_x = self.x - offset_x
-        draw_y = self.y - offset_y
-        self.draw_bar(surface, draw_x, draw_y, 15, self.hp / self.max_hp, YELLOW, RED)
+        self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, ENEMY_HP_COLOR)
 
 class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE

@@ -7,6 +7,7 @@ import math
 import random
 import pygame
 import fx as effects
+import ui
 from settings import *
 from assets import load_image, make_glow, make_shadow, shared_sprite
 
@@ -31,6 +32,7 @@ class Renderer:
         for frame in range(len(EXPLOSION_GLOW)):
             make_glow(EXPLOSION_SIZE, explosion_glow_color(frame))
         effects.prepare()
+        ui.prepare()
         if self.shadow_walls is not walls:
             self.shadow_walls = walls
             self.wall_shadows = build_wall_shadows(walls)

@@ -42,6 +42,12 @@ SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
 SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
 SHAKE_DAMAGE = 4
 
+BAR_WIDTH_RATIO = 0.72          # Chiều dài thanh máu so với size xe
+BAR_HEIGHT = 7
+HP_BAR_OFFSET = 18              # Thanh máu nằm trên mép xe chừng này
+MP_BAR_OFFSET = 9
+ENERGY_WARNING_TIME = 900       # Dòng "Không đủ năng lượng" hiện bao lâu
+
 # ==========================================
 # CÂN BẰNG GAME (thời gian: mili giây, tốc độ: pixel/khung hình)
 # ==========================================

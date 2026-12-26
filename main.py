@@ -17,6 +17,7 @@ from pathfinding import NavMap
 from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
+from ui import Hud
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
@@ -58,12 +59,12 @@ class Game:
         self.screen = screen
         self.renderer = Renderer(screen)
         self.fx = Effects()
+        self.hud = Hud()
         self.rng = rng or random.Random() # Truyền Random(seed) để ván đấu lặp lại được
         self.difficulty = DEFAULT_DIFFICULTY
         self.font = pygame.font.SysFont('tahoma', 36)
         self.large_font = pygame.font.SysFont('tahoma', 80, bold=True)
         self.small_font = pygame.font.SysFont('tahoma', 24)
-        self.tiny_font = pygame.font.SysFont('tahoma', 14, bold=True)
         self.title_font = pygame.font.SysFont('tahoma', 100, bold=True) # Font siêu to cho tên game
 
         # 8 ảnh hiệu ứng nổ, to hơn xe tank một chút. Thiếu ảnh nào thì bỏ qua cả hiệu ứng.
@@ -92,6 +93,7 @@ class Game:
         self.explosions = []
         self.tracks = []
         self.fx.clear()
+        self.hud.clear()
 
     def handle_event(self, event):
         if event.type == pygame.QUIT:
@@ -206,6 +208,7 @@ class Game:
                 self.explosions.remove(explosion) # Xóa khỏi list để giải phóng memory
 
     def update_playing(self, command):
+        self.hud.check_energy(self.player, command.skills)
         new_bullets = self.player.update(command, self.walls, self.tracks)
         self.player_bullets.extend(new_bullets)
         if new_bullets: # Bắn chùm cũng chỉ chớp lửa một lần
@@ -376,54 +379,8 @@ class Game:
         else:
             self.renderer.draw(self)
 
-            # Vẽ điểm và số địch (chỉ hiện khi PLAYING hoặc PAUSED)
             if self.game_state in ["PLAYING", "PAUSED"]:
-                score_text = self.font.render(f"Điểm: {self.score}", True, BLACK)
-                screen.blit(score_text, (10, 10))
-                enemies_left = TOTAL_ENEMIES - self.enemies_killed
-                enemy_text = self.font.render(f"Địch còn: {enemies_left}", True, RED)
-                screen.blit(enemy_text, (WIDTH - 200, 10))
-
-            # Vẽ thanh kỹ năng (chỉ hiện khi đang sống)
-            if self.game_state in ["PLAYING", "PAUSED"] and self.player.hp > 0:
-                current_time = game_clock.get_ticks()
-                skills_ui = [
-                    {"name": "LƯỚT", "key": "SPACE", "last_time": self.player.last_dash_time, "cooldown": self.player.dash_cooldown, "color": YELLOW},
-                    {"name": "KHIÊN", "key": "E", "last_time": self.player.last_shield_time, "cooldown": self.player.shield_cooldown, "color": (255, 255, 255)},
-                    {"name": "CHÙM", "key": "Q", "last_time": self.player.last_spread_time, "cooldown": self.player.spread_cooldown, "color": (255, 165, 0)},
-                    {"name": "ĐUỔI", "key": "CH.PHẢI", "last_time": self.player.last_homing_time, "cooldown": self.player.homing_cooldown, "color": (255, 0, 255)}
-                ]
-
-                skill_box_size = 60
-                gap = 15
-                total_width = (4 * skill_box_size) + (3 * gap)
-                start_x = (WIDTH - total_width) // 2
-                start_y = HEIGHT - skill_box_size - 20
-
-                for i, skill in enumerate(skills_ui):
-                    box_x = start_x + i * (skill_box_size + gap)
-                    box_rect = pygame.Rect(box_x, start_y, skill_box_size, skill_box_size)
-                    pygame.draw.rect(screen, (50, 50, 50), box_rect)
-                    pygame.draw.rect(screen, skill["color"], box_rect, 2)
-
-                    key_text = self.tiny_font.render(skill["key"], True, (200, 200, 200))
-                    screen.blit(key_text, (box_x + 5, start_y + 5))
-                    name_text = self.tiny_font.render(skill["name"], True, skill["color"])
-                    screen.blit(name_text, (box_x + 5, start_y + 40))
-
-                    time_passed = current_time - skill["last_time"]
-                    if time_passed < skill["cooldown"]:
-                        remaining_time = skill["cooldown"] - time_passed
-                        ratio = remaining_time / skill["cooldown"]
-                        overlay_height = int(skill_box_size * ratio)
-                        overlay = pygame.Surface((skill_box_size, overlay_height))
-                        overlay.set_alpha(180)
-                        overlay.fill((0, 0, 0))
-                        screen.blit(overlay, (box_x, start_y + skill_box_size - overlay_height))
-                        seconds_left = f"{remaining_time / 1000:.1f}"
-                        cd_text = self.font.render(seconds_left, True, RED)
-                        cd_rect = cd_text.get_rect(center=box_rect.center)
-                        screen.blit(cd_text, cd_rect)
+                self.hud.draw(screen, self)
 
             # ==========================================
             # VẼ LỚP PHỦ MENU CHỒNG LÊN TRÊN CÙNG

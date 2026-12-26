@@ -7,6 +7,7 @@ from bullet import muzzle_position
 from command import Command
 from assets import Sprite, load_image, shared_sprite
 from effects import TrackMark, rotate_body, turn_towards
+from ui import draw_bar
 
 
 class BaseTank:
@@ -157,11 +158,7 @@ class BaseTank:
         dx, dy = TANK_SHADOW_OFFSET
         self.body_sprite.draw_shadow(surface, self.x - offset_x + dx, self.y - offset_y + dy, self.body_angle)
 
-    def draw_bar(self, surface, draw_x, draw_y, offset, ratio, color, back_color):
-        """Vẽ một thanh (máu, năng lượng) ở phía trên xe."""
-        half_size = self.size // 2
-        outline = pygame.Rect(draw_x - half_size, draw_y - half_size - offset, self.size, 5)
-        fill = pygame.Rect(outline.x, outline.y, ratio * self.size, 5)
-        pygame.draw.rect(surface, back_color, outline)
-        pygame.draw.rect(surface, color, fill)
-        pygame.draw.rect(surface, BLACK, outline, 1)
+    def draw_bar(self, surface, offset_x, offset_y, height, ratio, color):
+        """Vẽ một thanh (máu, năng lượng) nằm trên mép xe một khoảng height."""
+        top = self.y - offset_y - self.size // 2 - height
+        draw_bar(surface, self.x - offset_x, top, round(self.size * BAR_WIDTH_RATIO), ratio, color)

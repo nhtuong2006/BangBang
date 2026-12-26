@@ -7,6 +7,7 @@ from effects import rotate_body
 from base_tank import BaseTank
 from bullet import Bullet, HomingBullet
 from command import DASH, HOMING, SHIELD, SPREAD
+from ui import HP_COLOR, MP_COLOR
 
 class Tank(BaseTank):
     """Xe của người chơi: thêm năng lượng và các kỹ năng."""
@@ -119,10 +120,8 @@ class Tank(BaseTank):
         self.draw_turret(surface, draw_x, draw_y, alpha)
 
     def draw_bars(self, surface, offset_x, offset_y):
-        draw_x = self.x - offset_x
-        draw_y = self.y - offset_y
-        self.draw_bar(surface, draw_x, draw_y, 15, self.hp / self.max_hp, GREEN, RED)
-        self.draw_bar(surface, draw_x, draw_y, 8, self.mp / self.max_mp, (0, 191, 255), BLACK)
+        self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, HP_COLOR)
+        self.draw_bar(surface, offset_x, offset_y, MP_BAR_OFFSET, self.mp / self.max_mp, MP_COLOR)
 
     def shoot(self, walls=()):
         current_time = game_clock.get_ticks()
