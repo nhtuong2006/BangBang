@@ -6,7 +6,7 @@ Một tựa game bắn xe tank 2D lấy cảm hứng từ siêu phẩm Bang Bang
 2. Mở thư mục BangBang, bấm đúp vào BangBang.exe. Đừng tách BangBang.exe khỏi thư mục _internal nằm cạnh nó.
 3. Windows có thể hiện bảng xanh "Windows protected your PC" vì game không có chữ ký số. Nếu bạn tin người gửi file thì bấm "More info" rồi "Run anyway". Một số phần mềm diệt virus cũng có thể cảnh báo nhầm.
 
-Bấm "Bắt đầu", chọn tank rồi "Vào trận". Lần đầu chơi, game chọn sẵn Thiết Giáp và mức Dễ, rồi chỉ cách điều khiển ngay trong trận trước khi địch ra (ENTER để bỏ qua). Muốn tập lại thì mở Hướng dẫn rồi bấm "Tập lái". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
+Bấm "Bắt đầu", chọn tank và map rồi "Vào trận". Lần đầu chơi, game chọn sẵn Thiết Giáp và mức Dễ, rồi chỉ cách điều khiển ngay trong trận trước khi địch ra (ENTER để bỏ qua). Muốn tập lại thì mở Hướng dẫn rồi bấm "Tập lái". Các phím nằm ở mục Hướng dẫn điều khiển bên dưới. Kỷ lục lưu ở %APPDATA%\BangBang\save.json nên chép bản mới đè lên bản cũ không mất gì.
 
 Nếu game bị lỗi và tự đóng, một hộp thông báo sẽ chỉ chỗ file %APPDATA%\BangBang\crash.log. Hãy gửi file đó cho tác giả, kèm vài chữ về việc bạn đang làm lúc game lỗi. File ghi thời gian, phiên bản game, hệ điều hành và lỗi; tên đăng nhập Windows đã được che đi.
 
@@ -23,7 +23,15 @@ Bốn loại tank, mỗi loại 4 kỹ năng riêng, cùng dùng các phím Spac
 
 Boss không bị đẩy lùi và chỉ chậm đi tối đa 30%.
 
-Bấm "Bắt đầu" để mở màn chọn tank: xem chỉ số từng xe, rê chuột vào biểu tượng kỹ năng để đọc giải thích. Nhãn trên thẻ cho biết xe dễ hay khó chơi. Game nhớ tank và độ khó bạn chọn lần trước.
+Bấm "Bắt đầu" để mở màn chọn tank: xem chỉ số từng xe, rê chuột vào biểu tượng kỹ năng để đọc giải thích. Nhãn trên thẻ cho biết xe dễ hay khó chơi. Game nhớ tank, map và độ khó bạn chọn lần trước.
+
+Ba map, chọn ngay dưới hàng thẻ tank:
+
+🌳 Đồng Cỏ: map đầu tiên, tường và bụi cỏ xen kẽ.
+
+🏜️ Sa Mạc: rộng thoáng, ít tường, nhiều cụm đá nhỏ để nấp. Quanh map là vách đá.
+
+🏚️ Thành Phố Đổ Nát: nhiều ngõ và góc cua, có vài khoảng trống đủ rộng để đánh boss.
 
 💡 Khi thua, bảng kết quả cho biết bạn bị loại địch nào hạ và cách đối phó với nó.
 
@@ -67,7 +75,7 @@ Dễ nhìn khi chiến đấu:
 
 🔊 Mỗi loại súng một tiếng riêng, tiếng ở xa thì nhỏ hơn và lệch trái/phải theo vị trí. Có cảnh báo khi sniper ngắm, Kamikaze lao tới (bíp dồn dần), boss tụ đòn và khi bạn sắp hết máu. Nhạc nền đổi theo menu, chiến đấu và boss. Địch nấp trong bụi không bị lộ vị trí qua tiếng. Máy không có loa thì game vẫn chạy, chỉ im lặng.
 
-🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng độ khó, kèm tank đã dùng. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
+🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng map và từng độ khó, kèm tank đã dùng. Kỷ lục từ bản 1.1 trở về trước là của Đồng Cỏ. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
 
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
@@ -90,6 +98,7 @@ Bỏ qua phần tập lái |	ENTER
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
+Chọn map (ở màn chọn tank) |	Phím ↑ ↓ hoặc bấm vào ảnh map
 
 🛠 Chạy từ mã nguồn
 Cần Python 3.9 - 3.13 (pygame 2.6.1 chưa có bản cài sẵn cho Python mới hơn).
@@ -131,16 +140,17 @@ base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt b�
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
 fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung, viền đỏ, số sát thương). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
 audio.py: Âm thanh. Game báo sự kiện giống như với fx.py; lớp này lo vị trí, số tiếng cùng lúc, ưu tiên cảnh báo và chuyển nhạc.
-storage.py: Lưu cài đặt và kỷ lục vào thư mục người dùng.
+storage.py: Lưu cài đặt và kỷ lục (theo map và độ khó) vào thư mục người dùng.
 sounds/: Các file .wav do tools/make_sounds.py tạo ra, không tải từ đâu về.
 tank.py: Xe của người chơi và các kỹ năng.
 tanks.py: Đọc bảng TANKS trong settings.py. Thêm tank mới từ các kỹ năng có sẵn chỉ cần thêm một mục vào TANKS; kỹ năng hoàn toàn mới thì viết thêm trong tank.py.
 tank_cards.py: Các thẻ và ô giải thích kỹ năng ở màn chọn tank.
+map_cards.py: Các thẻ chọn map, ảnh thu nhỏ vẽ từ dữ liệu trong maps.py.
 gadgets.py: Mìn và bẫy đặt trên đất.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
 effects.py: Xử lý hiệu ứng nổ và vệt bánh xe.
-maps.py: Dữ liệu từng map: tường, bụi cỏ, chỗ xuất phát, màu nền, ảnh tường, viền ngoài. Thêm map mới chỉ cần thêm một mục ở đây, rồi chạy test để biết map có chỗ nào đi không lọt.
+maps.py: Dữ liệu từng map: tường, bụi cỏ, chỗ xuất phát, màu nền, ảnh tường, viền ngoài. Thêm map mới chỉ cần thêm một mục ở đây: màn chọn tự có thêm thẻ. Rồi chạy test để biết map có chỗ nào đi không lọt, hoặc màu nền làm chìm xe và đạn.
 bush.py & wall.py: Xử lý đồ họa môi trường.
 settings.py: Các thông số cài đặt chung (kích thước map, màu sắc, FPS), thông số hình ảnh (bóng đổ, độ mờ bụi cỏ, tối góc, số hạt hiệu ứng; đặt SCREEN_SHAKE = False để tắt rung màn hình) và toàn bộ số cân bằng (tốc độ, máu, sát thương, hồi chiêu).
 assets.py: Nạp, co giãn, xoay và cache ảnh.
@@ -163,7 +173,16 @@ So sánh bốn tank với cùng một loạt trận (số trận mỗi tank, đ�
 Bash
 python tools/simulate.py tanks 30 Vừa
 
-Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss...):
+Hai lệnh trên chạy ở Đồng Cỏ. Thêm mã hoặc tên map để chạy ở map khác (meadow, desert, city):
+Bash
+python tools/simulate.py 20 desert
+python tools/simulate.py tanks 30 Vừa "Thành Phố Đổ Nát"
+
+So sánh các map với nhau, đủ bốn tank ở mỗi map (30 trận mỗi tank mất vài phút):
+Bash
+python tools/simulate.py maps 30 Vừa
+
+Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss, và mỗi map một cảnh đông đạn, một cảnh boss, một ảnh toàn cảnh):
 Bash
 python tools/screenshot.py
 

@@ -9,6 +9,7 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
+from map_cards import build_map_cards
 from maps import DEFAULT_MAP, MAPS
 from guide import LIGHT, Guide, draw_enemy, draw_lines, get_enemy
 from overlays import Question
@@ -20,7 +21,7 @@ from ui import GOLD, PANEL_COLOR, TITLE_GOLD, TITLE_RED, TITLE_WHITE, blit_cente
 from wall import create_walls
 from widgets import CENTER, DARK_BUTTON, GREEN_BUTTON, RED_BUTTON, Button, Slider
 
-SELECT_HINT = "Bấm vào thẻ, phím số hoặc phím ← → để chọn. Rê chuột vào biểu tượng kỹ năng để xem giải thích"
+SELECT_HINT = "Phím ← → hoặc phím số: chọn tank   •   Phím ↑ ↓: chọn map   •   Rê chuột vào biểu tượng kỹ năng để xem giải thích"
 
 
 class Menu:
@@ -51,9 +52,10 @@ class Menu:
                     Button("Về menu", "Q", (CENTER, y + 70), small, DARK_BUTTON, game.go_to_menu)]
 
         self.cards = build_cards(game.set_tank, lambda: game.tank)
+        self.map_cards = build_map_cards(game.set_map, lambda: game.chosen_map)
         self.buttons = {
-            "TANK_SELECT": self.cards + [Button("Quay lại", "ESC", (CENTER - 168, 660), (220, 58), DARK_BUTTON, game.go_to_menu),
-                                         Button("Vào trận", "ENTER", (CENTER + 118, 660), big, GREEN_BUTTON, game.start)],
+            "TANK_SELECT": self.cards + self.map_cards + [Button("Vào trận", "ENTER", (842, 576), big, GREEN_BUTTON, game.start),
+                                                          Button("Quay lại", "ESC", (842, 648), small, DARK_BUTTON, game.go_to_menu)],
             "START_MENU": [difficulty_button(i, name) for i, name in enumerate(DIFFICULTIES)] + [
                 Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.choose_tank),
                 Button("Hướng dẫn", "H", (CENTER - 104, 530), half, DARK_BUTTON, self.open_guide),
@@ -126,22 +128,30 @@ class Menu:
         return next((button for button in self.get_buttons() if button.rect.collidepoint(position)), None)
 
     def get_record_text(self):
-        record = self.game.storage.records[self.game.difficulty]
+        """Kỷ lục ở map và độ khó đang chọn."""
+        records, tanks = self.game.storage.get_records(self.game.chosen_map)
+        record = records[self.game.difficulty]
         if not record["wave"]:
             return f"Chưa có kỷ lục mức {self.game.difficulty}"
-        used = self.game.storage.record_tanks[self.game.difficulty]
+        used = tanks[self.game.difficulty]
         score, wave = f"{record['score']} điểm", f"tới đợt {record['wave']}/{len(WAVES)}"
         by_score, by_wave = (TANK_TYPES[used[name]].name for name in ("score", "wave"))
         if not record["score"] or by_score == by_wave:
             return f"Kỷ lục mức {self.game.difficulty}: {score}, {wave} ({by_wave})"
         return f"Kỷ lục mức {self.game.difficulty}: {score} ({by_score}), {wave} ({by_wave})"
 
+    def draw_record(self, screen, center_y):
+        """Ngoài menu thì nói rõ là kỷ lục của map nào."""
+        text = f"{MAPS[self.game.chosen_map].name}   •   {self.get_record_text()}"
+        blit_center(screen, get_text(text, 15, GOLD, bold=False), (CENTER, center_y))
+
     def prepare(self):
-        """Dựng sẵn các thẻ tank để mở màn chọn tank không bị khựng."""
-        for card in self.cards:
+        """Dựng sẵn các thẻ tank và map để mở màn chọn không bị khựng."""
+        for card in self.cards + self.map_cards:
             for hovered in (True, False):
                 for selected in (True, False):
                     card.get_image(hovered, selected)
+        for card in self.cards:
             for skill in card.kind.skills:
                 get_tip(skill)
         for kind in ("tank", "sniper", "kamikaze", "boss"):
@@ -167,15 +177,15 @@ class Menu:
             screen.blit(shared_sprite("menu background", build_background), (0, 0))
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
             blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 332))
-            blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 415))
+            self.draw_record(screen, 415)
             version = get_outlined_text(f"v{VERSION}", 14, (206, 216, 206))
             screen.blit(version, version.get_rect(bottomright=(WIDTH - 12, HEIGHT - 10)))
         elif state == "TANK_SELECT":
             screen.blit(shared_sprite("menu background", build_background), (0, 0))
             screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
-            blit_center(screen, get_title("CHỌN TANK", 50, TITLE_GOLD), (CENTER, 58))
-            blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, 108))
-            blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 716))
+            blit_center(screen, get_title("CHỌN TANK VÀ MAP", 42, TITLE_GOLD), (CENTER, 38))
+            self.draw_record(screen, 714)
+            blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 742))
         elif state == "COUNTDOWN": # Phía dưới xe, nhường chỗ cho chữ báo đợt ở phía trên
             blit_center(screen, get_title(str(self.game.get_countdown()), 120, TITLE_GOLD), (CENTER, 530))
             blit_center(screen, get_outlined_text("ESC: tạm dừng", 16, WHITE), (CENTER, 612))

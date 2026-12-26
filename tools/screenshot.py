@@ -6,7 +6,8 @@
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
 kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
 _hoi_lai và _hoi_thoat là bảng hỏi lại, _dem_nguoc là lúc đếm 3-2-1, _huong_dan_1 và _2 là hai trang hướng dẫn,
-_giua_dot là lúc nghỉ giữa hai đợt, _tap_lai_1 và _2 là gợi ý của ván đầu tiên. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
+_giua_dot là lúc nghỉ giữa hai đợt, _tap_lai_1 và _2 là gợi ý của ván đầu tiên. _<mã map>_dong_dan, _boss và _toan_canh là cảnh đông
+đạn, cảnh boss và toàn cảnh của từng map. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
 tròn lúc dưới nửa máu, và lúc chết.
 """
 import math
@@ -28,6 +29,8 @@ from enemy import BossEnemy, EnemyTank, KamikazeEnemy, SniperEnemy
 from game_clock import game_clock
 from item import Item
 from main import Game
+from maps import DEFAULT_MAP, MAPS
+from map_cards import draw_map
 from settings import *
 
 
@@ -38,11 +41,13 @@ def place(tank, body_angle, aim_angle, hp_ratio=1.0):
     return tank
 
 
-def build_scene():
+def build_scene(game_map=DEFAULT_MAP):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     random.seed(7)
     game = Game(screen, random.Random(7))
+    if game_map != DEFAULT_MAP:
+        game.load_map(game_map)
     game.game_state = "PLAYING"
     game.waves.break_until = 0 # Không hiện chữ báo đợt 1
 
@@ -157,23 +162,31 @@ def build_break():
     return game
 
 
-def build_boss(stage):
-    """1: ra mắt, 2: báo trước chùm hình quạt, 3: vòng tròn lúc nổi giận, 4: đang nổ."""
-    game = build_scene()
+def build_boss(stage, game_map=None):
+    """1: ra mắt, 2: báo trước chùm hình quạt, 3: vòng tròn lúc nổi giận, 4: đang nổ. Không nói rõ map thì là góc dưới Đồng Cỏ."""
+    game = build_scene(game_map or DEFAULT_MAP)
     clear_field(game)
     game.waves.start(len(WAVES))
     game.waves.queue.clear()
     game.waves.total, game.waves.killed = 14, 13
     game.next_spawn_time = float("inf")
     player = game.player
-    player.x, player.y = 1300, 1350
+    player.x, player.y = game.map.start if game_map else (1300, 1350)
     boss = BossEnemy(player.x + 250, player.y - 170) if stage != 3 else BossEnemy(player.x - 210, player.y - 190)
+    if game_map: # Ô gần nhất mà boss đứng lọt và bắn tới người chơi
+        grid = game.nav.grid(BOSS_SIZE)
+        boss.x, boss.y = min((spot for spot in map(grid.center, grid.free_list) if math.dist(spot, (player.x, player.y)) > 230
+                              and not any(wall.rect.inflate(60, 60).clipline(spot, (player.x, player.y)) for wall in game.walls)),
+                             key=lambda spot: math.dist(spot, (boss.x, boss.y)))
     boss.body_angle = 120
     game.enemies = [boss]
 
     def play_until(condition):
-        while not condition():
+        for _ in range(2000):
+            if condition():
+                return
             game.update(Command(), 16)
+        raise RuntimeError("Cảnh boss chờ mãi không tới")
 
     if stage == 1:
         play_until(lambda: game_clock.get_ticks() > boss.intro_until - 700)
@@ -197,14 +210,20 @@ def build_boss(stage):
     return game
 
 
-def build_crowded():
+def build_crowded(game_map=None):
     """Nhiều đạn của cả hai bên, có số sát thương, chữ nhặt đồ và một địch đang hiện dần."""
-    game = build_scene()
+    game = build_scene(game_map or DEFAULT_MAP)
     clear_field(game)
     player, rng = game.player, random.Random(3)
+    if game_map:
+        player.x, player.y = game.map.start
     game.enemies = [place(EnemyTank(player.x + 330, player.y - 60), 180, 170), place(EnemyTank(player.x - 340, player.y + 60), 0, -10),
                     place(SniperEnemy(player.x + 300, player.y + 210), 220, 215), place(KamikazeEnemy(player.x - 200, player.y + 220), -50, 0),
                     place(EnemyTank(player.x + 60, player.y + 230), -90, -100), place(EnemyTank(2100, 1500), 0, 0), place(EnemyTank(300, 1700), 0, 0)]
+    if game_map: # Đặt trúng tường thì dời sang ô trống gần nhất
+        grid = game.nav.grid(ENEMY_SIZE)
+        for enemy in game.enemies:
+            enemy.x, enemy.y = grid.center(grid.nearest_cell((enemy.x, enemy.y)))
     for i in range(14):
         angle, distance = rng.uniform(0, 2 * math.pi), rng.uniform(90, 280)
         x, y = player.x + math.cos(angle) * distance, player.y + math.sin(angle) * distance
@@ -242,6 +261,13 @@ def save(game, path):
     print("Đã lưu", os.path.abspath(path))
 
 
+def save_whole_map(game_map, path):
+    """Cả map kèm viền ngoài, thu nhỏ."""
+    world = draw_map(MAPS[game_map])
+    pygame.image.save(pygame.transform.smoothscale(world, (WIDTH, WIDTH * world.get_height() // world.get_width())), path)
+    print("Đã lưu", os.path.abspath(path))
+
+
 def main():
     pygame.mouse.get_pos = lambda: (690, 250) # Không có chuột thật nên đặt sẵn tâm ngắm ở đây
     path = sys.argv[1] if len(sys.argv) > 1 else "anh_chup.png"
@@ -253,6 +279,10 @@ def main():
     for build, suffix in [(build_bottom, "_day_map"), (build_low_health, "_sap_het_mau"), (build_crowded, "_dong_dan"),
                           (build_break, "_giua_dot")]:
         save(build(), name + suffix + extension)
+    for game_map in MAPS:
+        save(build_crowded(game_map), f"{name}_{game_map}_dong_dan{extension}")
+        save(build_boss(2, game_map), f"{name}_{game_map}_boss{extension}")
+        save_whole_map(game_map, f"{name}_{game_map}_toan_canh{extension}")
     for stage in (1, 2, 3, 4):
         save(build_boss(stage), f"{name}_boss_{stage}{extension}")
     game = build_scene()

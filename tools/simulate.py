@@ -2,6 +2,9 @@
 
     python tools/simulate.py [số trận mỗi độ khó, mặc định 20] [seed đầu tiên]
     python tools/simulate.py tanks [số trận mỗi tank, mặc định 30] [độ khó, mặc định Vừa]     so sánh các tank
+    python tools/simulate.py maps [số trận mỗi tank ở mỗi map, mặc định 30] [độ khó, mặc định Vừa]   so sánh các map
+
+Hai cách đầu chạy ở Đồng Cỏ. Muốn map khác thì thêm mã hoặc tên map, ví dụ: python tools/simulate.py 20 "Sa Mạc"
 
 Người chơi giả biết né đạn, giữ khoảng cách, dùng kỹ năng, nhặt vật phẩm và chết thật. Nó phản xạ
 chậm và ngắm lệch như người, nhưng không phải người: hãy dùng để so sánh các mức với nhau và so
@@ -14,6 +17,7 @@ import os
 import random
 import sys
 import time
+import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
@@ -28,6 +32,7 @@ from command import DASH, HOMING, SHIELD, SPREAD, Command
 from enemy import BossEnemy, KamikazeEnemy
 from game_clock import game_clock
 from main import Game
+from maps import DEFAULT_MAP, MAPS
 from settings import *
 from tank import Tank
 from tanks import TANK_TYPES
@@ -292,23 +297,25 @@ class StillnessWatch:
             self.cases.append((type(bot).__name__, bot.controller.state, int(bot.x), int(bot.y)))
 
 
-def new_game(seed, difficulty, tank=DEFAULT_TANK):
+def new_game(seed, difficulty, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     random.seed(seed)
     game = Game(screen, random.Random(seed))
     game.difficulty = difficulty
-    if tank != game.tank:
+    if map_id != game.map.id:
+        game.load_map(map_id)
+    if tank != game.tank or map_id != DEFAULT_MAP:
         game.tank = tank
-        game.player = Tank(game.player.x, game.player.y, tank)
+        game.player = Tank(*game.map.start, tank)
     game.game_state = "PLAYING"
     game.update(Command(), FRAME)
     return game
 
 
 def play(job):
-    seed, difficulty, tank = job
-    game = new_game(seed, difficulty, tank)
+    seed, difficulty, tank, map_id = job
+    game = new_game(seed, difficulty, tank, map_id)
     fake = PLAYERS.get(tank, FakePlayer)(random.Random(seed + 1000))
     stats = collections.Counter()
     stuck, wander = StillnessWatch(20, STUCK_LIMIT), StillnessWatch(60, WANDER_LIMIT)
@@ -353,11 +360,11 @@ def play(job):
     return difficulty, seed, stats, stuck.cases, wander.cases
 
 
-def measure_fps(frames=1800):
+def measure_fps(map_id=DEFAULT_MAP, frames=1800):
     """Thời gian tính và vẽ một khung hình khi luôn có đủ số địch của mức khó nhất, thêm cả boss đang nổi giận."""
     difficulty = list(DIFFICULTIES)[-1]
     count = DIFFICULTIES[difficulty]["max_enemies"]
-    game = new_game(99, difficulty)
+    game = new_game(99, difficulty, map_id=map_id)
     game.renderer.prepare(game.map, game.walls)
     game.next_spawn_time = float("inf")
     game.spawn_enemy(BossEnemy)
@@ -388,13 +395,13 @@ def damage_report(stats):
     return ", ".join(f"{KIND_NAMES[kind]} {share(amount, sum(amounts.values()))}" for kind, amount in amounts.items())
 
 
-def compare_tanks(matches=30, difficulty=DEFAULT_DIFFICULTY):
+def compare_tanks(matches=30, difficulty=DEFAULT_DIFFICULTY, map_id=DEFAULT_MAP):
     """Cùng một loạt seed cho mọi tank. Mục tiêu: tỉ lệ thắng lệch Cân Bằng không quá 20 điểm phần trăm."""
     results = {tank: collections.Counter() for tank in TANK_TYPES}
-    jobs = [(seed, difficulty, tank) for seed in range(matches) for tank in TANK_TYPES]
+    jobs = [(seed, difficulty, tank, map_id) for seed in range(matches) for tank in TANK_TYPES]
     stuck = 0
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
-        for (_, _, tank), (_, _, stats, stuck_cases, _) in zip(jobs, pool.map(play, jobs)):
+        for (_, _, tank, _), (_, _, stats, stuck_cases, _) in zip(jobs, pool.map(play, jobs)):
             results[tank] += stats
             stuck += len(stuck_cases)
     base = results[DEFAULT_TANK]["won"] / matches
@@ -410,20 +417,64 @@ def compare_tanks(matches=30, difficulty=DEFAULT_DIFFICULTY):
     print(f"  Bot kẹt: {stuck}")
 
 
+def compare_maps(matches=30, difficulty=DEFAULT_DIFFICULTY):
+    """Mọi tank ở mọi map, cùng một loạt seed. Mục tiêu: lệch Đồng Cỏ không quá 20 điểm phần trăm, không tank nào dưới 50%."""
+    results = {(map_id, tank): collections.Counter() for map_id in MAPS for tank in TANK_TYPES}
+    jobs = [(seed, difficulty, tank, map_id) for seed in range(matches) for map_id, tank in results]
+    with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
+        for (_, _, tank, map_id), (_, _, stats, stuck_cases, _) in zip(jobs, pool.map(play, jobs)):
+            results[map_id, tank] += stats
+            results[map_id, tank]["stuck"] += len(stuck_cases)
+    print(f"{matches} trận mỗi tank ở mỗi map, mức {difficulty}. Trong ngoặc là chênh lệch so với chính tank đó ở {MAPS[DEFAULT_MAP].name}:")
+    for map_id, game_map in MAPS.items():
+        total = sum((results[map_id, tank] for tank in TANK_TYPES), collections.Counter())
+        rates = {tank: results[map_id, tank]["won"] / matches for tank in TANK_TYPES}
+        columns = (f"{TANK_TYPES[tank].name} {rate:.0%} ({100 * (rate - results[DEFAULT_MAP, tank]['won'] / matches):+.0f})" for tank, rate in rates.items())
+        off_screen = sum(total["off_screen " + kind] for kind in KIND_NAMES)
+        print(f"  {game_map.name}: " + ", ".join(columns))
+        print(f"      trung bình {sum(rates.values()) / len(rates):.0%}, {total['seconds'] / 60 / matches / len(rates):.1f} phút/trận, "
+              f"bot kẹt {total['stuck']}, bắn từ ngoài khung nhìn {off_screen}/{total['shots']}, "
+              f"bắn bị tường chắn {share(total['blocked'], total['shots'])}, chưa xong {total['unfinished']}")
+
+
+def split_map(arguments):
+    """Tách mã hoặc tên map khỏi các tham số còn lại. Không ghi map thì là Đồng Cỏ."""
+    names = {unicodedata.normalize("NFC", text).casefold(): game_map.id for game_map in MAPS.values() for text in (game_map.id, game_map.name)}
+    rest, map_id = [], DEFAULT_MAP
+    for argument in arguments:
+        found = names.get(unicodedata.normalize("NFC", argument).casefold())
+        if found:
+            map_id = found
+        else:
+            rest.append(argument)
+    return rest, map_id
+
+
 def main():
-    if sys.argv[1:2] == ["tanks"]:
-        return compare_tanks(int(sys.argv[2]) if len(sys.argv) > 2 else 30, sys.argv[3] if len(sys.argv) > 3 else DEFAULT_DIFFICULTY)
-    matches = int(sys.argv[1]) if len(sys.argv) > 1 else 20
-    first_seed = int(sys.argv[2]) if len(sys.argv) > 2 else 0
+    arguments, map_id = split_map(sys.argv[1:])
+    mode = arguments.pop(0) if arguments[:1] in (["tanks"], ["maps"]) else None
+    numbers = [text for text in arguments if text.isdigit()]
+    words = [text for text in arguments if not text.isdigit()]
+    if len(words) > (1 if mode else 0) or any(word not in DIFFICULTIES for word in words):
+        sys.exit(f"Không hiểu: {', '.join(words)}. Các map: " + ", ".join(f"{m.id} ({m.name})" for m in MAPS.values()) + ". Các mức: " + ", ".join(DIFFICULTIES))
+    if mode:
+        settings = (int(numbers[0]) if numbers else 30, words[0] if words else DEFAULT_DIFFICULTY)
+        if map_id != DEFAULT_MAP and mode == "tanks":
+            print(f"Map {MAPS[map_id].name}")
+        return compare_maps(*settings) if mode == "maps" else compare_tanks(*settings, map_id)
+    matches = int(numbers[0]) if numbers else 20
+    first_seed = int(numbers[1]) if len(numbers) > 1 else 0
+    if map_id != DEFAULT_MAP:
+        print(f"Map {MAPS[map_id].name}")
 
     # Đo FPS trước, khi máy chưa bận chạy các trận song song
-    count, average, p99, worst = measure_fps()
+    count, average, p99, worst = measure_fps(map_id)
     print(f"FPS với {count} bot và boss: trung bình {1000 / average:.0f} "
           f"(khung hình {average:.1f} ms, 99% dưới {p99:.1f} ms, chậm nhất {worst:.1f} ms; cần dưới {FRAME:.1f} ms)")
 
     levels = {name: collections.Counter() for name in DIFFICULTIES}
     stuck, wander = [], []
-    jobs = [(seed, name, DEFAULT_TANK) for name in DIFFICULTIES for seed in range(first_seed, first_seed + matches)]
+    jobs = [(seed, name, DEFAULT_TANK, map_id) for name in DIFFICULTIES for seed in range(first_seed, first_seed + matches)]
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) // 2)) as pool:
         for difficulty, seed, stats, stuck_cases, wander_cases in pool.map(play, jobs):
             levels[difficulty] += stats

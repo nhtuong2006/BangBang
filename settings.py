@@ -1,4 +1,4 @@
-VERSION = "1.1" # Tăng số này khi ra bản mới. Hiện ở góc menu và trong crash.log
+VERSION = "1.2" # Tăng số này khi ra bản mới. Hiện ở góc menu và trong crash.log
 
 # Cài đặt màn hình (Kích thước cửa sổ hiển thị to hơn)
 WIDTH = 1024

@@ -38,6 +38,7 @@ CÁCH MỞ
 PHÍM
 Di chuyển: W A S D hoặc phím mũi tên      Ngắm: chuột      Bắn: chuột trái (giữ để bắn liên tục)
 Kỹ năng: Space, E, Q, chuột phải (mỗi tank một bộ khác nhau, xem ở màn chọn tank)
+Chọn tank: ← →      Chọn map: ↑ ↓      (hoặc bấm chuột vào thẻ)
 Tạm dừng: ESC      Toàn màn hình: F11      Tắt tiếng: M
 Xem hướng dẫn: H (ở menu hoặc lúc tạm dừng)      Chơi lại: R (lúc tạm dừng)
 

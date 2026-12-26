@@ -3,6 +3,7 @@ import json
 import math
 import os
 import sys
+from maps import DEFAULT_MAP, MAPS
 from settings import *
 
 
@@ -35,6 +36,26 @@ def _tank(value, default=DEFAULT_TANK):
     return _choice(value, TANKS, default)
 
 
+def _dict(value):
+    return value if isinstance(value, dict) else {}
+
+
+def _read_records(data):
+    """(kỷ lục, tank đã lập kỷ lục) của từng độ khó. Mục nào thiếu hoặc hỏng thì tính là chưa có.
+
+    Điểm cao nhất và đợt xa nhất có thể do hai tank khác nhau. Để tank riêng khỏi kỷ lục nên file cũ vẫn đọc được,
+    và bản game cũ cũng đọc được file mới. File cũ chưa ghi tank: hồi đó chỉ có Cân Bằng.
+    """
+    saved, used = _dict(data.get("records")), _dict(data.get("record_tanks"))
+    records, tanks = {}, {}
+    for name in DIFFICULTIES:
+        record, tank = _dict(saved.get(name)), _dict(used.get(name))
+        records[name] = {"score": int(_number(record.get("score"), 0, 10 ** 9, 0)),
+                         "wave": int(_number(record.get("wave"), 0, len(WAVES), 0))}
+        tanks[name] = {"score": _tank(tank.get("score")), "wave": _tank(tank.get("wave"))}
+    return records, tanks
+
+
 class Storage:
     """path=None: chỉ giữ trong bộ nhớ, dùng cho test và các công cụ để không đụng tới file thật."""
 
@@ -47,25 +68,13 @@ class Storage:
         self.muted = data.get("muted") is True
         self.tank = _tank(data.get("tank"), FIRST_TANK if is_new else DEFAULT_TANK) # Tank và độ khó chọn lần trước
         self.difficulty = _choice(data.get("difficulty"), DIFFICULTIES, FIRST_DIFFICULTY if is_new else DEFAULT_DIFFICULTY)
+        self.map = _choice(data.get("map"), MAPS, DEFAULT_MAP)
         # Đã xem gợi ý của ván đầu tiên chưa. File cũ chưa có mục này: người đó đã biết chơi rồi
         self.tutorial_done = data.get("tutorial_done", not is_new) is not False
-        saved = data.get("records")
-        saved = saved if isinstance(saved, dict) else {}
-        self.records = {}
-        for name in DIFFICULTIES:
-            record = saved.get(name)
-            record = record if isinstance(record, dict) else {}
-            self.records[name] = {"score": int(_number(record.get("score"), 0, 10 ** 9, 0)),
-                                  "wave": int(_number(record.get("wave"), 0, len(WAVES), 0))}
-        # Điểm cao nhất và đợt xa nhất có thể do hai tank khác nhau. Để riêng khỏi records nên file cũ vẫn đọc
-        # được, và bản game cũ cũng đọc được file mới. File cũ chưa ghi tank: hồi đó chỉ có Cân Bằng
-        saved = data.get("record_tanks")
-        saved = saved if isinstance(saved, dict) else {}
-        self.record_tanks = {}
-        for name in DIFFICULTIES:
-            used = saved.get(name)
-            used = used if isinstance(used, dict) else {}
-            self.record_tanks[name] = {"score": _tank(used.get("score")), "wave": _tank(used.get("wave"))}
+        # Kỷ lục của Đồng Cỏ nằm nguyên chỗ cũ trong file, từ hồi game mới có một map. Map khác nằm trong map_records
+        self.records, self.record_tanks = _read_records(data)
+        saved = _dict(data.get("map_records"))
+        self.map_records = {name: _read_records(_dict(saved.get(name))) for name in MAPS if name != DEFAULT_MAP}
 
     def _read(self):
         if self.path is None:
@@ -81,8 +90,9 @@ class Storage:
         if self.path is None:
             return
         data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "tank": self.tank,
-                "difficulty": self.difficulty, "tutorial_done": self.tutorial_done,
-                "records": self.records, "record_tanks": self.record_tanks}
+                "difficulty": self.difficulty, "map": self.map, "tutorial_done": self.tutorial_done,
+                "records": self.records, "record_tanks": self.record_tanks,
+                "map_records": {name: {"records": records, "record_tanks": tanks} for name, (records, tanks) in self.map_records.items()}}
         temporary = self.path + ".tmp"
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -102,20 +112,30 @@ class Storage:
             self.difficulty = difficulty
             self.save()
 
+    def set_map(self, name):
+        if name != self.map:
+            self.map = name
+            self.save()
+
     def finish_tutorial(self):
         if not self.tutorial_done:
             self.tutorial_done = True
             self.save()
 
-    def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK):
-        """Ghi nhận một ván. True nếu phá kỷ lục điểm hoặc tới đợt xa hơn trước."""
-        record = self.records[difficulty]
+    def get_records(self, map_id):
+        """(kỷ lục, tank đã lập kỷ lục) của một map, mỗi thứ chia theo độ khó."""
+        return (self.records, self.record_tanks) if map_id == DEFAULT_MAP else self.map_records[map_id]
+
+    def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
+        """Ghi nhận một ván. True nếu phá kỷ lục điểm hoặc tới đợt xa hơn trước ở map và độ khó đó."""
+        records, tanks = self.get_records(map_id)
+        record = records[difficulty]
         # Ván đầu tiên luôn tới đợt 1, chưa phải thành tích
         is_new = score > record["score"] or wave > max(1, record["wave"])
         if is_new or wave > record["wave"]:
             for name, value in (("score", score), ("wave", wave)):
                 if value > record[name]:
                     record[name] = value
-                    self.record_tanks[difficulty][name] = tank
+                    tanks[difficulty][name] = tank
             self.save()
         return is_new

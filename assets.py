@@ -131,25 +131,34 @@ def shared_sprite(key, create):
     return _sprites[key]
 
 
-def recolor(image, ramp):
-    """Bản sao tô lại theo độ sáng: chỗ tối lấy màu đầu của ramp, chỗ sáng lấy màu cuối. Giữ nguyên độ trong suốt."""
+def recolor(image, ramp, stretch=False):
+    """Bản sao tô lại theo độ sáng: chỗ tối lấy màu đầu của ramp, chỗ sáng lấy màu cuối. Giữ nguyên độ trong suốt.
+
+    stretch: kéo giãn độ sáng cho ảnh dùng hết dải màu, kể cả khi ảnh gốc gần như một màu (gạch nền).
+    """
     result = image.copy()
+    low, high = 0, 255
+    if stretch:
+        lights = sorted(0.3 * r + 0.59 * g + 0.11 * b for r, g, b, alpha in
+                        (image.get_at((x, y)) for x in range(0, image.get_width(), 2) for y in range(0, image.get_height(), 2)) if alpha > 200)
+        low, high = lights[len(lights) // 50], lights[-1 - len(lights) // 50] # Bỏ vài điểm lạc lõng ở hai đầu
     for x in range(image.get_width()):
         for y in range(image.get_height()):
             r, g, b, alpha = image.get_at((x, y))
-            position = (0.3 * r + 0.59 * g + 0.11 * b) / 255 * (len(ramp) - 1)
+            light = max(0.0, min(1.0, (0.3 * r + 0.59 * g + 0.11 * b - low) / max(1, high - low)))
+            position = light * (len(ramp) - 1)
             i = min(int(position), len(ramp) - 2)
             mixed = [int(c + (d - c) * (position - i)) for c, d in zip(ramp[i], ramp[i + 1])]
             result.set_at((x, y), (*mixed, alpha))
     return result
 
 
-def load_tinted(name, ramp=None, alpha=True):
-    """Ảnh gốc, hoặc bản tô lại theo ramp. None nếu thiếu file."""
-    image = load_image(name, alpha=alpha)
+def load_tinted(name, ramp=None, size=None, alpha=True):
+    """Ảnh gốc, hoặc bản tô lại theo ramp. None nếu thiếu file. Dùng chung như load_image."""
+    image = load_image(name, size, alpha)
     if image is None or ramp is None:
         return image
-    return shared_sprite(("tinted", name, ramp, alpha), lambda: recolor(image, ramp))
+    return shared_sprite(("tinted", name, ramp, size, alpha), lambda: recolor(image, ramp, stretch=True))
 
 
 def _load_cropped(name):

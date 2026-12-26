@@ -1,13 +1,13 @@
 import random
 import pygame
 from settings import *
-from assets import load_image, make_shadow, shared_sprite
+from assets import load_tinted, make_shadow, shared_sprite
 from maps import DEFAULT_MAP, MAPS
 
 class Bush:
-    def __init__(self, x, y, width, height, image_path='bush1.png'):
+    def __init__(self, x, y, width, height, image_path='bush1.png', ramp=None):
         self.rect = pygame.Rect(x, y, width, height)
-        self.image = load_image(image_path, (width, height))
+        self.image = load_tinted(image_path, ramp, (width, height))
         self.alpha = 255
         # Phần có lá chỉ chiếm một nửa ảnh, nằm ở giữa
         self.leaf_rect = self.rect.inflate(-width // 2, -height // 2)
@@ -36,5 +36,5 @@ class Bush:
             pygame.draw.rect(surface, (20, 80, 20), draw_rect)
 
 
-def create_bushes(game_map=MAPS[DEFAULT_MAP]):
-    return [Bush(*rect, random.choice(game_map.bush_images)) for rect in game_map.bushes]
+def create_bushes(game_map=MAPS[DEFAULT_MAP], rng=random):
+    return [Bush(*rect, rng.choice(game_map.bush_images), game_map.bush_ramp) for rect in game_map.bushes]

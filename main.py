@@ -82,9 +82,11 @@ class Game:
         self.last_count = None
         self.game_state = "START_MENU" # Mới bật game sẽ ở màn hình chờ
         self.load_map(DEFAULT_MAP)
+        self.chosen_map = self.storage.map # Map chọn lần trước, chỉ nạp khi vào trận
         self.reset()
 
     def load_map(self, name):
+        self.chosen_map = name
         self.map = MAPS[name]
         self.walls = create_walls(self.map)
         self.build_nav()
@@ -120,7 +122,7 @@ class Game:
 
     # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
     def choose_tank(self):
-        """Mở màn chọn tank."""
+        """Mở màn chọn tank và map."""
         self.game_state = "TANK_SELECT"
         self.audio.click()
 
@@ -128,9 +130,16 @@ class Game:
         self.tank = name
         self.audio.click()
 
+    def set_map(self, name):
+        self.chosen_map = name
+        self.audio.click()
+
     def start(self, practice=False):
         """Vào ván mới. practice: hiện gợi ý kể cả khi đã xem rồi."""
-        self.storage.set_tank(self.tank) # Lần sau mở game vẫn chọn sẵn tank này
+        self.storage.set_tank(self.tank) # Lần sau mở game vẫn chọn sẵn tank và map này
+        self.storage.set_map(self.chosen_map)
+        if self.chosen_map != self.map.id:
+            self.load_map(self.chosen_map)
         self.reset()
         if practice or not self.storage.tutorial_done:
             self.tutorial = tutorial.Tutorial(self.player, bool(self.bushes))
@@ -174,7 +183,7 @@ class Game:
         self.menu.ask("Chơi lại từ đầu?", "Điểm và đợt đã đạt vẫn được tính vào kỷ lục.", self.restart)
 
     def restart(self, practice=False):
-        """Bỏ ván đang chơi dở để chơi ván mới với cùng tank và độ khó."""
+        """Bỏ ván đang chơi dở để chơi ván mới với cùng tank, map và độ khó."""
         self.tank = self.player.kind.id
         self.record_result()
         self.start(practice)
@@ -201,11 +210,11 @@ class Game:
         if self.is_recorded or self.game_state in MENU_STATES:
             return
         self.is_recorded = True
-        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id)
+        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id, self.map.id)
 
     def describe_match(self):
         """Tình hình lúc xảy ra lỗi, để tác giả dựng lại."""
-        return f"Màn hình: {self.game_state}, tank {self.player.kind.id}, mức {self.difficulty}, đợt {self.waves.number}, {len(self.enemies)} địch"
+        return f"Màn hình: {self.game_state}, tank {self.player.kind.id}, mức {self.difficulty}, đợt {self.waves.number}, {len(self.enemies)} địch, map {self.map.name}"
 
     def save_before_crash(self):
         """Cố giữ kỷ lục của ván đang chơi. Lỗi thêm ở đây thì bỏ qua để còn báo được lỗi gốc."""
@@ -244,7 +253,7 @@ class Game:
                     if event.key in keys:
                         self.set_difficulty(name)
 
-        # MÀN CHỌN TANK (TANK_SELECT)
+        # MÀN CHỌN TANK VÀ MAP (TANK_SELECT)
         elif self.game_state == "TANK_SELECT":
             if event.type == pygame.KEYDOWN:
                 tanks = list(TANK_TYPES)
@@ -255,6 +264,9 @@ class Game:
                 elif event.key in (pygame.K_LEFT, pygame.K_RIGHT):
                     step = 1 if event.key == pygame.K_RIGHT else -1
                     self.set_tank(tanks[(tanks.index(self.tank) + step) % len(tanks)])
+                elif event.key in (pygame.K_UP, pygame.K_DOWN):
+                    maps, step = list(MAPS), 1 if event.key == pygame.K_DOWN else -1
+                    self.set_map(maps[(maps.index(self.chosen_map) + step) % len(maps)])
                 for name, keys in zip(tanks, TANK_KEYS):
                     if event.key in keys:
                         self.set_tank(name)

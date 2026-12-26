@@ -118,6 +118,10 @@ class Renderer:
             self.draw_charge(player, game.walls, camera_x, camera_y, fx.time)
         for enemy in game.enemies: # Tia ngắm vẫn hiện khi địch nấp, để người chơi kịp né
             enemy.draw_warning(screen, camera_x, camera_y, game.walls)
+        if game.map.bullet_shade:
+            shade = shared_sprite(("bullet shade", game.map.bullet_shade), lambda: build_bullet_shade(game.map.bullet_shade))
+            for bullet in game.player_bullets + game.enemy_bullets:
+                _blit_center(screen, shade, (round(bullet.x - camera_x), round(bullet.y - camera_y)))
         for bullet in game.player_bullets + game.enemy_bullets:
             self.add_glow(bullet.x - camera_x, bullet.y - camera_y, *bullet.GLOW)
             bullet.draw(screen, camera_x, camera_y)
@@ -217,13 +221,55 @@ def build_ground(game_map=MAPS[DEFAULT_MAP]):
         x, y = anywhere()
         for _ in range(rng.randint(1, 4)):
             _draw_pebble(ground, rng, x + rng.gauss(0, 14), y + rng.gauss(0, 14), game_map.pebble_edge)
-    flowers = [_make_flower(petal) for petal in game_map.flowers]
-    for _ in range(60 if flowers else 0):
+    DECORS[game_map.decor](ground, rng, anywhere, game_map.decor_colors)
+    return ground
+
+
+def scatter_flowers(ground, rng, anywhere, colors):
+    flowers = [_make_flower(petal) for petal in colors]
+    for _ in range(60):
         x, y = anywhere()
         flower = rng.choice(flowers)
         for _ in range(rng.randint(2, 6)):
             _blit_center(ground, flower, (x + rng.gauss(0, 26), y + rng.gauss(0, 26)))
-    return ground
+
+
+def ripple_dunes(ground, rng, anywhere, colors):
+    """Từng cụm gợn cát song song: một nét sáng, một nét tối ngay bên dưới."""
+    light, dark = colors
+    for _ in range(70):
+        x, y = anywhere()
+        length, tilt = rng.randint(90, 230), rng.uniform(-0.25, 0.25)
+        for i in range(rng.randint(3, 6)):
+            start, reach = x + rng.randint(-24, 24), length * rng.uniform(0.6, 1)
+            points = [(start + reach * t / 14, y + 19 * i + tilt * reach * t / 14 + 5 * math.sin(t / 2.2 + i)) for t in range(15)]
+            pygame.draw.aalines(ground, dark, False, [(px, py + 2) for px, py in points])
+            pygame.draw.aalines(ground, light, False, points)
+
+
+def lay_paving(ground, rng, anywhere, colors):
+    """Đường lát tấm bê tông cũ: khe giữa các tấm bị đứt quãng, vài vết nứt gãy khúc."""
+    joint, light = colors
+    side = 120
+    for x in range(0, MAP_WIDTH, side):
+        for y in range(0, MAP_HEIGHT, side):
+            for end in ((x + side, y), (x, y + side)):
+                if rng.random() < 0.72:
+                    pygame.draw.line(ground, light, (x + 1, y + 1), (end[0] + 1, end[1] + 1))
+                    pygame.draw.line(ground, joint, (x, y), end, 2)
+    for _ in range(80):
+        x, y = anywhere()
+        angle = rng.uniform(0, 2 * math.pi)
+        points = [(x, y)]
+        for _ in range(rng.randint(3, 7)):
+            angle += rng.uniform(-0.7, 0.7)
+            x, y = x + math.cos(angle) * rng.randint(12, 30), y + math.sin(angle) * rng.randint(12, 30)
+            points.append((x, y))
+        pygame.draw.lines(ground, joint, False, points, 2)
+
+
+# Tên trong maps.py -> hàm vẽ nhận (ảnh nền, bộ sinh số ngẫu nhiên, hàm chọn chỗ bất kỳ, các màu)
+DECORS = {"flowers": scatter_flowers, "dunes": ripple_dunes, "paving": lay_paving}
 
 
 def build_world(game_map):
@@ -244,13 +290,27 @@ def build_world(game_map):
             offset = i if sum(step) > 0 else i + 1
             world.blit(line, (start[0] + step[0] * offset, start[1] + step[1] * offset))
 
-    BORDERS[game_map.border](world, random.Random(GROUND_SEED + 1))
+    BORDERS[game_map.border](world, random.Random(GROUND_SEED + 1), game_map)
     return world
 
 
-def plant_trees(world, rng):
+def plant_trees(world, rng, game_map):
     """Viền là rừng cây rậm."""
-    trees = _make_trees()
+    _line_edges(world, rng, _make_trees())
+
+
+def pile_rocks(world, rng, game_map):
+    """Viền là vách đá: các tảng lớn chồng lên nhau, càng ra xa càng tối."""
+    _line_edges(world, rng, _make_rocks(game_map, (112, 126), (6, 84, 187, 264)))
+
+
+def pile_rubble(world, rng, game_map):
+    """Viền là đống đổ nát: mảnh tường vỡ nằm nghiêng ngả."""
+    _line_edges(world, rng, _make_rocks(game_map, (74, 104), (14, 38, 63, 118, 205, 322)))
+
+
+def _line_edges(world, rng, trees):
+    """Xếp ba hàng vật dọc bốn cạnh. trees: 3 mức tối, mỗi mức vài cặp (ảnh, bóng)."""
     # Hàng ngoài cùng vẽ trước và tối hơn. Hàng trong chỉ nhô vào map vài pixel để không che xe
     for depth, shade in [(150, 2), (98, 1), (44, 0)]:
         spots = [(x, side) for x in range(-150, MAP_WIDTH + 150, 58) for side in (-depth, MAP_HEIGHT + depth)]
@@ -269,8 +329,8 @@ def plant_trees(world, rng):
             _blit_center(world, tree, center)
 
 
-# Tên viền trong maps.py -> hàm vẽ nhận (ảnh cả thế giới, bộ sinh số ngẫu nhiên có seed cố định)
-BORDERS = {"trees": plant_trees}
+# Tên viền trong maps.py -> hàm vẽ nhận (ảnh cả thế giới, bộ sinh số ngẫu nhiên có seed cố định, map)
+BORDERS = {"trees": plant_trees, "rocks": pile_rocks, "rubble": pile_rubble}
 
 
 def _make_trees():
@@ -292,6 +352,24 @@ def _make_trees():
                 tree = pygame.transform.rotozoom(pygame.transform.smoothscale(crown, (size, size)), angle, 1)
                 tree.fill((*tint, 255), special_flags=pygame.BLEND_RGBA_MULT)
                 level.append((tree, make_shadow(tree)[0]))
+        levels.append(level)
+    return levels
+
+
+def _make_rocks(game_map, sizes, angles):
+    """Tảng đá từ ảnh gạch tường tô lại màu, cùng dạng với _make_trees()."""
+    tile = load_tinted(game_map.wall_image, game_map.border_ramp)
+    if tile is None:
+        tile = pygame.Surface((100, 100), pygame.SRCALPHA)
+        tile.fill((110, 90, 80))
+    levels = []
+    for light in (235, 160, 104):
+        level = []
+        for size in sizes:
+            for angle in angles:
+                rock = pygame.transform.rotozoom(pygame.transform.smoothscale(tile, (size, size)), angle, 1)
+                rock.fill((light, light, light, 255), special_flags=pygame.BLEND_RGBA_MULT)
+                level.append((rock, make_shadow(rock)[0]))
         levels.append(level)
     return levels
 
@@ -333,6 +411,16 @@ def _make_flower(petal):
         pygame.draw.circle(big, petal, center, 11)
     pygame.draw.circle(big, (232, 160, 44), (33, 33), 8)
     return pygame.transform.smoothscale(big, (11, 11))
+
+
+def build_bullet_shade(strength):
+    """Quầng tối mềm dưới viên đạn, để đạn vàng và đạn đỏ nổi trên cát."""
+    small = pygame.Surface((32, 32), pygame.SRCALPHA)
+    for i in range(32):
+        for j in range(32):
+            distance = math.hypot(i - 15.5, j - 15.5) / 16
+            small.set_at((i, j), (52, 26, 10, int(strength * max(0.0, 1 - distance) ** 0.8)))
+    return pygame.transform.smoothscale(small, (64, 64))
 
 
 def build_shield():

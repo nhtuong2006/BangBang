@@ -1,4 +1,4 @@
-"""Màn chọn tank: thẻ của từng tank và ô giải thích kỹ năng. Mọi nội dung đọc từ TANKS trong settings.py."""
+"""Các thẻ tank ở màn chọn và ô giải thích kỹ năng. Mọi nội dung đọc từ TANKS trong settings.py."""
 import pygame
 from settings import *
 from assets import shared_sprite
@@ -6,11 +6,11 @@ from tank import Tank
 from tanks import TANK_TYPES
 from ui import (GOLD, PANEL_COLOR, blit_center, get_icon, get_text, get_title, rounded_box, TITLE_GOLD, TITLE_WHITE)
 
-CARDS_TOP, CARD_HEIGHT = 134, 462
+CARDS_TOP, CARD_HEIGHT = 76, 434
 CARD_MARGIN, CARD_GAP = 26, 14
 PICTURE_SIZE = 116              # Thân xe trên thẻ, to hơn trong trận
 SKILL_SLOT, SKILL_GAP = 48, 4
-SKILL_ROW = 396                 # Mép trên của hàng kỹ năng, tính từ mép trên của thẻ
+SKILL_ROW = 376                 # Mép trên của hàng kỹ năng, tính từ mép trên của thẻ
 TIP_WIDTH = 300
 SOFT_TEXT = (206, 216, 206)
 
@@ -65,15 +65,15 @@ class TankCard:
 
         tank = TankPicture(0, 0, kind.id)
         tank.angle_rad = -0.9
-        spot = (-middle, -130)
+        spot = (-middle, -126)
         tank.draw_shadow(image, *spot)
         tank.draw(image, *spot)
 
         lines = wrap_text(kind.description, 14, width - 24)
         for i, line in enumerate(lines):
-            blit_center(image, get_text(line, 14, SOFT_TEXT, bold=False), (middle, 212 + 18 * i))
+            blit_center(image, get_text(line, 14, SOFT_TEXT, bold=False), (middle, 206 + 18 * i))
         for i, (label, get_value, form) in enumerate(STATS):
-            y = 272 + 31 * i
+            y = 265 + 28 * i
             value, best = get_value(kind), max(map(get_value, TANK_TYPES.values()))
             image.blit(get_text(label, 13, SOFT_TEXT, bold=False), (16, y - 11))
             number = get_text(form.format(value).replace(".", ","), 13, WHITE)
