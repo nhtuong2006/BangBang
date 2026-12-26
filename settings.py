@@ -51,6 +51,9 @@ SPREAD_COST = 30
 HOMING_COOLDOWN = 1000
 HOMING_COST = 15
 
+# --- Thân xe (người chơi và địch) ---
+BODY_TURN_SPEED = 8             # Số độ thân xe xoay được tối đa mỗi khung hình
+
 # --- Đạn ---
 BULLET_RADIUS = 20
 BULLET_SPEED = 7                # Tốc độ rời nòng của mọi loại đạn

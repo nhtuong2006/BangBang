@@ -4,7 +4,7 @@ from settings import *
 from game_clock import game_clock
 from bullet import Bullet, HomingBullet
 from assets import load_image
-from effects import TrackMark
+from effects import TrackMark, rotate_body, turn_towards
 
 class Tank:
     def __init__(self, x, y):
@@ -64,6 +64,7 @@ class Tank:
             self.original_turret.fill(RED)
 
         # Vệt bánh xe
+        self.body_angle = -90 # Hướng thân xe theo độ, ban đầu hướng lên
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20 # Cứ đi được 20 pixel thì in 1 vệt bánh xe
         self.track_image = load_image('track.png', (self.size, self.size))
@@ -132,6 +133,7 @@ class Tank:
                 self.y -= dy
                 break
         if dx != 0 or dy != 0: # Nếu xe có di chuyển
+            self.body_angle = turn_towards(self.body_angle, math.degrees(math.atan2(dy, dx)), BODY_TURN_SPEED)
             # Tính quãng đường từ lần in vệt bánh trước đó
             dist = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
             if dist >= self.track_distance and self.track_image:
@@ -178,7 +180,7 @@ class Tank:
         current_time = game_clock.get_ticks()
         is_actually_hidden = self.is_hidden and (current_time > self.reveal_timer)
 
-        body = self.base_image.copy()
+        body = rotate_body(self.base_image, self.body_angle)
         body.set_alpha(100 if is_actually_hidden else 255)
         surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
         

@@ -5,7 +5,7 @@ from settings import *
 from game_clock import game_clock
 from bullet import Bullet, SniperBullet
 from assets import load_image
-from effects import TrackMark
+from effects import TrackMark, rotate_body, turn_towards
 
 class EnemyTank:
     # Lớp con chỉ cần đổi các giá trị này
@@ -32,6 +32,7 @@ class EnemyTank:
         self.is_hidden = False
         self.reveal_timer = 0
         
+        self.body_angle = -90 # Hướng thân xe theo độ, ban đầu hướng lên
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20
         self.track_image = load_image('track.png', (self.size, self.size))
@@ -98,7 +99,8 @@ class EnemyTank:
             self.avoid_angle = random.uniform(0, 2 * math.pi) 
             
         # --- CẬP NHẬT: LOGIC TẠO VỆT BÁNH XE CHO ĐỊCH ---
-        if dx != 0 or dy != 0: 
+        if dx != 0 or dy != 0:
+            self.body_angle = turn_towards(self.body_angle, math.degrees(math.atan2(dy, dx)), BODY_TURN_SPEED)
             dist = math.hypot(self.x - self.last_track_pos[0], self.y - self.last_track_pos[1])
             if dist >= self.track_distance and self.track_image:
                 move_angle_rad = math.atan2(dy, dx)
@@ -135,8 +137,8 @@ class EnemyTank:
             
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        base_rect = self.base_image.get_rect(center=(draw_x, draw_y))
-        surface.blit(self.base_image, base_rect)
+        body = rotate_body(self.base_image, self.body_angle)
+        surface.blit(body, body.get_rect(center=(draw_x, draw_y)))
 
         angle_rad = math.atan2(player_y - self.y, player_x - self.x)
         angle_deg = math.degrees(angle_rad)

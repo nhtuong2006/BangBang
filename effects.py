@@ -81,3 +81,15 @@ class TrackMark:
             draw_x = self.rect.x - offset_x
             draw_y = self.rect.y - offset_y
             surface.blit(self.image, (draw_x, draw_y))
+
+def turn_towards(current, target, max_step):
+    """Xoay góc current về phía target theo đường ngắn nhất, tối đa max_step độ."""
+    diff = (target - current + 180) % 360 - 180
+    return current + max(-max_step, min(max_step, diff))
+
+def rotate_body(image, angle_deg):
+    """Xoay ảnh thân xe về hướng angle_deg (0 = sang phải, 90 = xuống dưới).
+
+    Ảnh gốc hướng lên trên nên phải bù thêm 90 độ. Luôn trả về Surface mới.
+    """
+    return pygame.transform.rotate(image, -angle_deg - 90)
