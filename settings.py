@@ -119,21 +119,21 @@ HOMING_TURN_SPEED = 0.08        # Radian mỗi khung hình
 HOMING_RANGE = 400
 
 # --- Kẻ địch ---
-TOTAL_ENEMIES = 50
-MAX_ENEMIES_ON_MAP = 8
-ENEMY_SPAWN_INTERVAL = 2000
+MAX_SNIPERS = 2                 # Số xe bắn tỉa tối đa cùng lúc
+ENEMY_SPAWN_INTERVAL = 2000     # Chờ bấy lâu mới ra địch đầu tiên của ván
+WAVE_SPAWN_INTERVAL = 600       # Hai địch trong một đợt ra cách nhau chừng này
 MIN_SPAWN_DISTANCE = 500        # Địch sinh ra cách người chơi ít nhất chừng này
 SCORE_PER_KILL = 10
 ENEMY_SPACING = 0.8             # Khoảng cách tối thiểu giữa hai xe địch, theo size trung bình
 ENEMY_PUSH_SPEED = 0.7          # Lực đẩy tối đa mỗi khung hình khi hai xe đè lên nhau
 
-ENEMY_SPEED = 1.0
+ENEMY_SPEED = 1.4
 ENEMY_SIZE = 100
 ENEMY_TURRET_ZOOM = 1.12
 ENEMY_TURRET_TURN_SPEED = 10    # Số độ nòng súng của bot xoay được mỗi khung hình
 ENEMY_MAX_HP = 40               # Trúng 2 viên còn 25% (đủ để RETREAT), viên thứ 3 thì chết
-ENEMY_BULLET_DAMAGE = 10
-ENEMY_SIGHT_RANGE = 600
+ENEMY_BULLET_DAMAGE = 12
+ENEMY_SIGHT_RANGE = 750
 ENEMY_ATTACK_RANGE = 350
 ENEMY_KEEP_DISTANCE = (180, 300) # Khoảng cách (gần nhất, xa nhất) muốn giữ khi đánh
 
@@ -141,8 +141,8 @@ SNIPER_SIZE = 80
 SNIPER_TURRET_ZOOM = 1.3
 SNIPER_MAX_HP = 40
 SNIPER_BULLET_DAMAGE = 15
-SNIPER_BULLET_SPEED = 12
-SNIPER_AIM_TIME = 600           # Tia ngắm hiện bấy lâu trước khi bắn
+SNIPER_BULLET_SPEED = 10
+SNIPER_AIM_TIME = 800           # Tia ngắm hiện bấy lâu trước khi bắn
 SNIPER_LASER_LENGTH = 1000
 SNIPER_SIGHT_RANGE = 700
 SNIPER_ATTACK_RANGE = 470       # Còn phải nằm trọn trong khung nhìn mới được khóa mục tiêu
@@ -166,17 +166,30 @@ RETREAT_RANGE = 200             # Chỉ rút tới chỗ khuất trong quãng đ
 PATH_INTERVAL = 500             # Mỗi bot tính lại đường không dày hơn mức này
 STUCK_TIME = 1000               # Muốn đi mà đứng yên quá mức này thì tìm lối khác
 
+# --- Các đợt địch: loại -> số lượng. Thứ tự ra trong một đợt là ngẫu nhiên ---
+WAVES = (
+    {"tank": 6},
+    {"tank": 5, "kamikaze": 3},
+    {"tank": 5, "kamikaze": 2, "sniper": 3},
+    {"tank": 6, "kamikaze": 3, "sniper": 3},
+    {"tank": 6, "kamikaze": 4, "sniper": 3},
+)
+TOTAL_ENEMIES = sum(sum(wave.values()) for wave in WAVES)
+WAVE_BREAK = 5000               # Nghỉ giữa hai đợt
+WAVE_HEAL = 25                  # Máu hồi khi xong một đợt, năng lượng thì hồi đầy
+
 # reaction: từ lúc thấy đến lúc được bắn (ms); aim_error: độ lệch tối đa (độ);
-# shoot_cooldown: thời gian giữa hai phát bắn (ms)
+# shoot_cooldown: thời gian giữa hai phát bắn (ms); damage: hệ số nhân mọi sát thương của địch;
+# max_enemies: số địch tối đa trên map cùng lúc
 DIFFICULTIES = {
-    "Dễ": {"reaction": 700, "aim_error": 12, "shoot_cooldown": 2600},
-    "Vừa": {"reaction": 400, "aim_error": 7, "shoot_cooldown": 2000},
-    "Khó": {"reaction": 200, "aim_error": 3, "shoot_cooldown": 1500},
+    "Dễ": {"reaction": 700, "aim_error": 12, "shoot_cooldown": 2400, "damage": 0.6, "max_enemies": 5},
+    "Vừa": {"reaction": 300, "aim_error": 5, "shoot_cooldown": 1200, "damage": 1.0, "max_enemies": 7},
+    "Khó": {"reaction": 150, "aim_error": 3, "shoot_cooldown": 900, "damage": 1.3, "max_enemies": 9},
 }
 DEFAULT_DIFFICULTY = "Vừa"
 
 # --- Vật phẩm ---
-ITEM_DROP_CHANCE = 0.3
+ITEM_DROP_CHANCE = 0.15
 ITEM_LIFESPAN = 10000
 ITEM_HP_RESTORE = 50
 ITEM_MP_RESTORE = 50

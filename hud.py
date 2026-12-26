@@ -7,10 +7,12 @@ from assets import Sprite, shared_sprite
 from base_tank import visible_tanks
 from command import DASH, HOMING, SHIELD, SPREAD
 from game_clock import game_clock
-from ui import (DISABLED_COLOR, ENEMY_HP_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, WARNING_COLOR,
-                blit_center, get_hp_color, get_icon, get_outlined_text, get_text, rounded_box, smooth_image)
+from ui import (DISABLED_COLOR, GOLD, MP_COLOR, PANEL_BORDER, PANEL_COLOR, TITLE_GOLD, WARNING_COLOR,
+                blit_center, get_hp_color, get_icon, get_outlined_text, get_text, get_title, rounded_box, smooth_image)
 
 HUD_MARGIN = 12
+BANNER_Y = 190                  # Chữ báo đợt, phía trên xe người chơi
+BANNER_FADE = 300
 LAYER_MARGIN = 14               # Chừa chỗ cho huy hiệu nhô ra khỏi khung
 SLOT_SIZE = 72
 SLOT_GAP = 10
@@ -102,7 +104,7 @@ class Hud:
         """Danh sách (tên, vùng trên màn hình, hàm vẽ). Hàm vẽ nhận mặt vẽ và vùng của khung trên mặt đó."""
         panels = [
             get_counter("score", "left", "Điểm", game.score, GOLD),
-            get_counter("enemies", "right", "Địch còn", TOTAL_ENEMIES - game.enemies_killed, (255, 142, 128)),
+            get_counter("enemies", "right", f"Đợt {game.waves.number}/{len(WAVES)}   Địch còn", game.waves.get_remaining(), (255, 142, 128)),
         ]
         panels.append(("minimap", MINIMAP_FRAME, lambda surface, rect: self.draw_minimap(surface, rect.inflate(-4, -4), game)))
         if game.player.hp > 0:
@@ -122,6 +124,8 @@ class Hud:
             self.draw_panel(screen, name, rect, paint, rect.collidelist(areas) != -1)
         if game.player.hp > 0 and self.get_warning():
             self.draw_warning(screen)
+        if game.waves.is_break(game_clock.get_ticks()):
+            self.draw_banner(screen, game.waves)
 
     def draw_panel(self, screen, name, rect, paint, covering):
         """Vẽ một khung, mờ dần khi nó đang che xe."""
@@ -200,6 +204,16 @@ class Hud:
             if not has_energy:
                 blit_center(surface, get_energy_badge(), (rect.right - 2, rect.y - 1))
             rect = rect.move(SLOT_SIZE + SLOT_GAP, 0)
+
+    def draw_banner(self, screen, waves):
+        """Chữ lớn báo đợt sắp tới cùng số giây còn được nghỉ, hiện dần và tan dần."""
+        now = game_clock.get_ticks()
+        fade = min(1, (now - waves.break_started) / BANNER_FADE, (waves.break_until - now) / BANNER_FADE)
+        lines = [(get_title(f"ĐỢT {waves.number}/{len(WAVES)}", 72, TITLE_GOLD), BANNER_Y),
+                 (get_outlined_text(f"Bắt đầu sau {waves.get_countdown(now)}", 24, WHITE), BANNER_Y + 62)]
+        for image, y in lines:
+            image.set_alpha(int(255 * max(0, fade)))
+            blit_center(screen, image, (WIDTH // 2, y))
 
     def draw_warning(self, screen):
         text = get_text("Không đủ năng lượng", 16, (255, 190, 180))
@@ -354,6 +368,8 @@ def prepare():
                 get_slot(skill, enabled, show_icon)
     get_energy_badge()
     get_enemy_dot()
+    for number in range(1, len(WAVES) + 1):
+        get_title(f"ĐỢT {number}/{len(WAVES)}", 72, TITLE_GOLD)
     get_crosshair()
     shared_sprite("player marker", build_player_marker)
     shared_sprite("enemy arrow", build_arrow)

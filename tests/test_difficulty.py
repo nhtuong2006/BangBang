@@ -64,5 +64,5 @@ def test_bot_follows_chosen_difficulty(arena, name):
     assert max(angles) <= math.radians(level["aim_error"] + 2)
 
 
-def test_levels_differ_only_in_reaction_error_and_cooldown():
-    assert all(set(level) == {"reaction", "aim_error", "shoot_cooldown"} for level in DIFFICULTIES.values())
+def test_all_levels_define_the_same_settings():
+    assert all(set(level) == {"reaction", "aim_error", "shoot_cooldown", "damage", "max_enemies"} for level in DIFFICULTIES.values())

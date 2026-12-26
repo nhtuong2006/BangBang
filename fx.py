@@ -125,7 +125,7 @@ class Effects:
 
     def pickup(self, x, y, text, color):
         """Nhặt được vật phẩm: chữ bay lên cùng một vòng hạt sáng."""
-        self.popup(x, y - 24, text, tuple(min(255, c + 60) for c in color), 22)
+        self.popup(x, y - PLAYER_SIZE / 2 - HP_BAR_OFFSET - 14, text, tuple(min(255, c + 60) for c in color), 22)
         for i in range(16):
             self.throw(TWINKLE, x, y, 2 * math.pi * i / 16 + self.rng.uniform(-0.2, 0.2), (70, 230), (380, 760), (3, 5), color)
 

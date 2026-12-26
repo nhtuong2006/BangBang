@@ -256,8 +256,7 @@ def play(job):
     stats["won"] = game.game_state == "VICTORY"
     stats["unfinished"] = game.game_state == "PLAYING"
     stats["seconds"] = now / 1000
-    waves = getattr(game, "waves", None)
-    stats["wave"] = waves.number if waves else 0
+    stats["wave"] = game.waves.number
     for kind, amount in game.damage_taken.items():
         stats["damage " + kind] += amount
     return difficulty, seed, stats, stuck.cases, wander.cases
@@ -266,7 +265,7 @@ def play(job):
 def measure_fps(frames=1800):
     """Thời gian tính và vẽ một khung hình khi luôn có đủ số địch của mức khó nhất."""
     difficulty = list(DIFFICULTIES)[-1]
-    count = DIFFICULTIES[difficulty].get("max_enemies", 8)
+    count = DIFFICULTIES[difficulty]["max_enemies"]
     game = new_game(99, difficulty)
     game.renderer.prepare(game.walls)
     fake = FakePlayer(random.Random(99))
@@ -315,11 +314,11 @@ def main():
 
     print(f"\n{matches} trận mỗi độ khó:")
     for name, level in levels.items():
-        reached = " ".join(f"{level[f'wave {i}']}" for i in range(1, 6))
+        reached = " ".join(f"{level[f'wave {i}']}" for i in range(1, len(WAVES) + 1))
         minutes = level["seconds"] / 60
         damage = sum(v for k, v in level.items() if k.startswith("damage "))
         print(f"  {name:4} thắng {share(level['won'], matches):>4}  đợt trung bình {level['wave'] / matches:.1f} "
-              f"(số trận dừng ở đợt 1-5: {reached})  hạ {level['killed'] / matches:.0f} địch  "
+              f"(số trận dừng ở đợt 1-{len(WAVES)}: {reached})  hạ {level['killed'] / matches:.0f} địch  "
               f"{minutes / matches:.1f} phút  mất {damage / minutes:.0f} máu/phút  chưa xong {level['unfinished']}")
         print(f"       sát thương: {damage_report(level)}")
 

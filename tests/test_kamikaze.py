@@ -51,8 +51,14 @@ def test_kamikaze_outruns_player_but_not_dash(screen):
     assert EnemyTank(0, 0).speed == ENEMY_SPEED
 
 
+def last_wave(game):
+    """Đợt cuối, không còn địch nào chờ ra."""
+    game.waves.number = len(WAVES)
+    game.waves.queue.clear()
+
+
 def test_dying_to_last_kamikaze_is_game_over(game):
-    game.enemies_killed = TOTAL_ENEMIES - 1
+    last_wave(game)
     game.player.hp = 1
     ram_player(game)
     assert game.player.hp == 0
@@ -60,13 +66,13 @@ def test_dying_to_last_kamikaze_is_game_over(game):
 
 
 def test_surviving_last_kamikaze_is_victory(game):
-    game.enemies_killed = TOTAL_ENEMIES - 1
+    last_wave(game)
     ram_player(game)
     assert game.game_state == "VICTORY"
 
 
 def test_killing_last_enemy_in_the_frame_player_dies_is_game_over(game):
-    game.enemies_killed = TOTAL_ENEMIES - 2
+    last_wave(game)
     game.player.hp = 1
     last = EnemyTank(500, 500)
     last.hp = 1

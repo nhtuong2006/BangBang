@@ -17,6 +17,9 @@ LOW_HP_COLOR = (255, 236, 230)
 ENEMY_HP_COLOR = (232, 78, 68)
 MP_COLOR = (62, 156, 255)
 GOLD = (255, 216, 92)
+TITLE_GOLD = ((255, 240, 150), (244, 150, 36))      # Màu (trên, dưới) của chữ tiêu đề
+TITLE_RED = ((255, 150, 126), (206, 42, 36))
+TITLE_WHITE = ((255, 255, 255), (178, 200, 190))
 WARNING_COLOR = (255, 96, 84)
 DISABLED_COLOR = (128, 132, 132)
 
@@ -42,6 +45,31 @@ def get_outlined_text(text, size, color, outline=(12, 18, 14)):
         image.blit(letters, (2, 2))
         return image
     return shared_sprite(("outlined text", text, size, color), create)
+
+
+def get_title(text, size, colors):
+    """Chữ lớn chuyển màu từ trên xuống, viền tối và bóng đổ."""
+    def create():
+        top, bottom = colors
+        letters = get_text(text, size, WHITE).convert_alpha()
+        width, height = letters.get_size()
+        gradient = pygame.Surface((width, height), pygame.SRCALPHA)
+        for y in range(height):
+            mix = max(0.0, min(1.0, (y / height - 0.25) / 0.5))
+            pygame.draw.line(gradient, [int(a + (b - a) * mix) for a, b in zip(top, bottom)], (0, y), (width, y))
+        letters.blit(gradient, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
+
+        edge = max(3, size // 18)
+        image = pygame.Surface((width + 2 * edge, height + 3 * edge), pygame.SRCALPHA)
+        outline = get_text(text, size, (34, 22, 12))
+        for i in range(24):
+            angle = 2 * math.pi * i / 24
+            x, y = edge + math.cos(angle) * edge, edge + math.sin(angle) * edge
+            for drop in (0, edge):
+                image.blit(outline, (round(x), round(y + drop)))
+        image.blit(letters, (edge, edge))
+        return image
+    return shared_sprite(("title", text, size, colors), create)
 
 
 def blit_center(surface, image, center):

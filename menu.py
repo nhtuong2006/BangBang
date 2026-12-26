@@ -11,14 +11,12 @@ from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
 from renderer import Renderer
 from tank import Tank
-from ui import GOLD, PANEL_COLOR, SCALE, blit_center, get_text, rounded_box, smooth_image
+from ui import (GOLD, PANEL_COLOR, SCALE, TITLE_GOLD, TITLE_RED, TITLE_WHITE,
+                blit_center, get_text, get_title, rounded_box, smooth_image)
 
 GREEN_BUTTON = (52, 142, 66)
 RED_BUTTON = (142, 58, 50)
 DARK_BUTTON = (44, 56, 52)
-TITLE_GOLD = ((255, 240, 150), (244, 150, 36))      # Màu (trên, dưới) của chữ tiêu đề
-TITLE_RED = ((255, 150, 126), (206, 42, 36))
-TITLE_WHITE = ((255, 255, 255), (178, 200, 190))
 CENTER = WIDTH // 2
 
 
@@ -109,10 +107,10 @@ class Menu:
 
     def draw_result(self, screen, center_y):
         game = self.game
-        columns = [("Điểm", str(game.score), GOLD), ("Đã hạ", f"{game.enemies_killed}/{TOTAL_ENEMIES}", WHITE),
-                   ("Độ khó", game.difficulty, WHITE)]
+        columns = [("Điểm", str(game.score), GOLD), ("Tới đợt", f"{game.waves.number}/{len(WAVES)}", GOLD),
+                   ("Đã hạ", str(game.enemies_killed), WHITE), ("Độ khó", game.difficulty, WHITE)]
         for i, (label, value, color) in enumerate(columns):
-            x = CENTER + (i - 1) * 140
+            x = CENTER + (i - 1.5) * 112
             blit_center(screen, get_text(label, 16, (176, 190, 178), bold=False), (x, center_y - 16))
             blit_center(screen, get_text(value, 26, color), (x, center_y + 12))
 
@@ -151,31 +149,6 @@ def get_button_image(label, key, size, color, hovered, selected):
         blit_center(image, get_text(label, text_size, GOLD if selected else WHITE), (middle, height // 2 - 1))
         return image
     return shared_sprite(("button", label, key, size, color, hovered, selected), create)
-
-
-def get_title(text, size, colors):
-    """Chữ lớn chuyển màu từ trên xuống, viền tối và bóng đổ."""
-    def create():
-        top, bottom = colors
-        letters = get_text(text, size, WHITE).convert_alpha()
-        width, height = letters.get_size()
-        gradient = pygame.Surface((width, height), pygame.SRCALPHA)
-        for y in range(height):
-            mix = max(0.0, min(1.0, (y / height - 0.25) / 0.5))
-            pygame.draw.line(gradient, [int(a + (b - a) * mix) for a, b in zip(top, bottom)], (0, y), (width, y))
-        letters.blit(gradient, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
-
-        edge = max(3, size // 18)
-        image = pygame.Surface((width + 2 * edge, height + 3 * edge), pygame.SRCALPHA)
-        outline = get_text(text, size, (34, 22, 12))
-        for i in range(24):
-            angle = 2 * math.pi * i / 24
-            x, y = edge + math.cos(angle) * edge, edge + math.sin(angle) * edge
-            for drop in (0, edge):
-                image.blit(outline, (round(x), round(y + drop)))
-        image.blit(letters, (edge, edge))
-        return image
-    return shared_sprite(("title", text, size, colors), create)
 
 
 def build_dim(alpha=150):

@@ -15,18 +15,21 @@ from effects import Explosion
 from fx import Effects
 from ai import BotBrain, World
 from pathfinding import NavMap
+from waves import Waves
 from player_input import PlayerInput
 from renderer import Renderer
 from assets import load_image
 from hud import Hud
 from menu import Menu
-from ui import GOLD
+from ui import GOLD, HP_COLOR
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
 
 # Loại xuất hiện nhiều lần thì dễ được chọn hơn
 ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
+
+ENEMY_KINDS = {enemy_class.KIND: enemy_class for enemy_class in ENEMY_TYPES}
 
 PICKUP_TEXTS = {"HP": f"+{ITEM_HP_RESTORE} máu", "MP": f"+{ITEM_MP_RESTORE} năng lượng", "STAR": "Bất tử"}
 
@@ -84,6 +87,7 @@ class Game:
     def reset(self):
         game_clock.reset()
         self.next_spawn_time = ENEMY_SPAWN_INTERVAL
+        self.waves = Waves(self.rng)
         self.score = 0
         self.end_time = 0 # Đã hết trận được bao lâu
         self.enemies_spawned = 0
@@ -156,11 +160,11 @@ class Game:
                 elif event.key == pygame.K_r:
                     self.start()
 
-    def spawn_enemy(self):
-        # Chọn loại trước vì mỗi loại có kích thước khác nhau
-        selected_enemy_class = self.rng.choice(ENEMY_TYPES)
-        x, y = self.find_spawn_position(selected_enemy_class.SIZE)
-        enemy = selected_enemy_class(x, y)
+    def spawn_enemy(self, enemy_class=None):
+        """Thêm một địch vào chỗ trống. Không nói rõ loại thì chọn ngẫu nhiên."""
+        enemy_class = enemy_class or self.rng.choice(ENEMY_TYPES)
+        x, y = self.find_spawn_position(enemy_class.SIZE)
+        enemy = enemy_class(x, y)
         self.enemies.append(enemy)
         self.fx.spawned(enemy)
         self.enemies_spawned += 1
@@ -225,6 +229,7 @@ class Game:
         player = self.player
         if player.hp <= 0 or player.is_shielded or player.is_invincible:
             return
+        amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] + 0.5)
         self.damage_taken[source] += min(player.hp, amount)
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
@@ -233,6 +238,10 @@ class Game:
         self.fx.damage_number(player, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
+
+    def count_kill(self):
+        self.enemies_killed += 1
+        self.waves.killed += 1
 
     def update_explosions(self, dt):
         for explosion in self.explosions[:]:
@@ -257,9 +266,10 @@ class Game:
         current_time = game_clock.get_ticks()
 
         if current_time >= self.next_spawn_time:
-            self.next_spawn_time = current_time + ENEMY_SPAWN_INTERVAL
-            if self.enemies_spawned < TOTAL_ENEMIES and len(self.enemies) < MAX_ENEMIES_ON_MAP:
-                self.spawn_enemy()
+            self.next_spawn_time = current_time + WAVE_SPAWN_INTERVAL
+            kind = self.waves.take_next(self.enemies, DIFFICULTIES[self.difficulty]["max_enemies"])
+            if kind:
+                self.spawn_enemy(ENEMY_KINDS[kind])
 
         player_rect = self.player.get_rect()
         self.player.is_hidden = False
@@ -303,7 +313,7 @@ class Game:
                     self.add_explosion(enemy.x, enemy.y)
                     self.damage_player(KAMIKAZE_DAMAGE, math.atan2(enemy.y - self.player.y, enemy.x - self.player.x), enemy.KIND)
                     self.enemies.remove(enemy)
-                    self.enemies_killed += 1
+                    self.count_kill()
 
         self.separate_enemies()
 
@@ -332,7 +342,7 @@ class Game:
                         self.enemies.remove(enemy)
                         self.score += SCORE_PER_KILL
                         self.fx.popup(enemy.x, enemy.y, f"+{SCORE_PER_KILL}", GOLD, 26)
-                        self.enemies_killed += 1
+                        self.count_kill()
                     break
 
             if hit_something:
@@ -378,8 +388,23 @@ class Game:
         # Xét thắng thua một lần ở cuối khung hình: hết máu luôn là thua
         if self.player.hp <= 0:
             self.game_state = "GAME_OVER"
-        elif self.enemies_killed >= TOTAL_ENEMIES:
+        elif self.waves.is_cleared(self.enemies):
+            self.finish_wave(current_time)
+
+    def finish_wave(self, now):
+        """Hạ hết địch của một đợt: thắng nếu là đợt cuối, không thì hồi sức và nghỉ."""
+        if self.waves.is_last:
             self.game_state = "VICTORY"
+            return
+        self.waves.start_next(now)
+        self.next_spawn_time = self.waves.break_until
+        self.enemy_bullets.clear()
+        player = self.player
+        healed = min(WAVE_HEAL, player.max_hp - player.hp)
+        player.hp += healed
+        player.mp = player.max_mp
+        if healed > 0:
+            self.fx.pickup(player.x, player.y, f"+{healed} máu", HP_COLOR)
 
     def get_camera(self):
         """Góc trên bên trái của khung nhìn, được phép ra ngoài map một đoạn bằng lề camera.
