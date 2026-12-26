@@ -38,6 +38,7 @@ class Bullet:
         self.y = y
         self.speed = self.SPEED
         self.radius = BULLET_RADIUS
+        self.shooter = None # Loại địch đã bắn (EnemyTank.KIND), để thống kê sát thương
 
         self.dx = math.cos(angle_rad) * self.speed
         self.dy = math.sin(angle_rad) * self.speed

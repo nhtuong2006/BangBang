@@ -8,6 +8,7 @@ from command import BOOST
 from ui import ENEMY_HP_COLOR
 
 class EnemyTank(BaseTank):
+    KIND = "tank" # Tên loại, dùng khi khai báo đợt và thống kê
     BODY_IMAGE = 'enemy_body.png'
     TURRET_IMAGE = 'enemy_turret.png'
     BULLET_CLASS = EnemyBullet
@@ -39,7 +40,9 @@ class EnemyTank(BaseTank):
         self.reveal_timer = current_time + REVEAL_DURATION
         # Khi áp sát, đầu nòng có thể vượt quá người chơi: không để đạn xuất hiện ở phía sau họ
         x, y = self.get_muzzle(walls, command.aim_distance)
-        return self.BULLET_CLASS(x, y, self.angle_rad)
+        bullet = self.BULLET_CLASS(x, y, self.angle_rad)
+        bullet.shooter = self.KIND
+        return bullet
 
     def leave_track(self, move_angle_deg, tracks_list):
         if not self.is_concealed(): # Vệt bánh mới trong bụi sẽ làm lộ địch đang nấp
@@ -60,6 +63,7 @@ class EnemyTank(BaseTank):
             self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, ENEMY_HP_COLOR)
 
 class SniperEnemy(EnemyTank):
+    KIND = "sniper"
     SIZE = SNIPER_SIZE
     BODY_IMAGE = 'sniper_body.png'
     TURRET_ZOOM = SNIPER_TURRET_ZOOM
@@ -104,6 +108,7 @@ class SniperEnemy(EnemyTank):
         pygame.draw.line(surface, RED, (start_x - offset_x, start_y - offset_y), (end_x - offset_x, end_y - offset_y), 2)
 
 class KamikazeEnemy(EnemyTank):
+    KIND = "kamikaze"
     SIZE = KAMIKAZE_SIZE
     SPEED = KAMIKAZE_SPEED
     MAX_HP = KAMIKAZE_MAX_HP

@@ -2,6 +2,7 @@ import pygame
 import sys
 import random
 import math
+from collections import Counter
 from settings import *
 from game_clock import game_clock
 from tank import Tank
@@ -87,6 +88,7 @@ class Game:
         self.end_time = 0 # Đã hết trận được bao lâu
         self.enemies_spawned = 0
         self.enemies_killed = 0
+        self.damage_taken = Counter() # Loại địch -> lượng máu người chơi đã mất vì nó
         self.player = Tank(1000, 1000)
         self.player_bullets = []
         self.enemy_bullets = []
@@ -214,14 +216,16 @@ class Game:
         if self.explosion_frames: # Chỉ tạo nếu load ảnh thành công
             self.explosions.append(Explosion(x, y, self.explosion_frames))
 
-    def damage_player(self, amount, source_angle=None):
+    def damage_player(self, amount, source_angle=None, source=None):
         """Mọi sát thương lên người chơi đều đi qua đây để khiên và bất tử luôn có tác dụng.
 
         source_angle: hướng từ xe tới nơi gây sát thương, chỉ để vẽ viền đỏ đúng phía.
+        source: loại địch gây ra, để thống kê.
         """
         player = self.player
         if player.hp <= 0 or player.is_shielded or player.is_invincible:
             return
+        self.damage_taken[source] += min(player.hp, amount)
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
         self.fx.add_shake(SHAKE_DAMAGE)
@@ -297,7 +301,7 @@ class Game:
                 if dist_to_player < (self.player.size // 2) + (enemy.size // 2):
                     # Tự nổ: tính là đã hạ nhưng không cộng điểm
                     self.add_explosion(enemy.x, enemy.y)
-                    self.damage_player(KAMIKAZE_DAMAGE, math.atan2(enemy.y - self.player.y, enemy.x - self.player.x))
+                    self.damage_player(KAMIKAZE_DAMAGE, math.atan2(enemy.y - self.player.y, enemy.x - self.player.x), enemy.KIND)
                     self.enemies.remove(enemy)
                     self.enemies_killed += 1
 
@@ -361,7 +365,7 @@ class Game:
             if distance < (self.player.size // 2) + bullet.radius:
                 hit_something = True
                 damage = SNIPER_BULLET_DAMAGE if isinstance(bullet, SniperBullet) else ENEMY_BULLET_DAMAGE
-                self.damage_player(damage, math.atan2(-bullet.dy, -bullet.dx))
+                self.damage_player(damage, math.atan2(-bullet.dy, -bullet.dx), bullet.shooter)
 
             if hit_something:
                 self.enemy_bullets.remove(bullet)
