@@ -9,6 +9,7 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
+from guide import Guide
 from overlays import Question
 from renderer import Renderer
 from tank import Tank
@@ -27,7 +28,7 @@ class Menu:
         self._dragging = None       # Thanh đang được kéo
         self.overlay = None         # Bảng đang mở đè lên màn hình, xem overlays.py
         self._hovered = None        # Nút chuột đang chỉ vào, để chỉ kêu một lần
-        big, small = (300, 58), (300, 48)
+        big, small, half = (300, 58), (300, 48), (196, 48)
 
         def difficulty_button(i, name):
             return Button(name, str(i + 1), (CENTER + (i - 1) * 140, 376), (128, 46), DARK_BUTTON,
@@ -41,7 +42,7 @@ class Menu:
             return [Slider("Nhạc", y, lambda: storage.music_volume, lambda value: game.audio.set_music_volume(value)),
                     Slider("Hiệu ứng", y + 36, lambda: storage.effects_volume, lambda value: game.audio.set_effects_volume(value))]
 
-        self.sliders = {"START_MENU": volume_sliders(606), "PAUSED": volume_sliders(536)}
+        self.sliders = {"START_MENU": volume_sliders(606), "PAUSED": volume_sliders(566)}
         end_buttons = [Button("Chơi lại", "R", (CENTER, 440), big, GREEN_BUTTON, game.start),
                        Button("Về menu", "Q", (CENTER, 510), small, DARK_BUTTON, game.go_to_menu)]
         self.cards = build_cards(game.set_tank, lambda: game.tank)
@@ -50,9 +51,11 @@ class Menu:
                                          Button("Vào trận", "ENTER", (CENTER + 118, 660), big, GREEN_BUTTON, game.start)],
             "START_MENU": [difficulty_button(i, name) for i, name in enumerate(DIFFICULTIES)] + [
                 Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.choose_tank),
-                Button("Thoát", "ESC", (CENTER, 530), small, RED_BUTTON, game.ask_quit), mute_button(688)],
-            "PAUSED": [Button("Tiếp tục", "ESC", (CENTER, 400), big, GREEN_BUTTON, game.resume),
-                       Button("Về menu", "Q", (CENTER, 470), small, DARK_BUTTON, game.ask_leave), mute_button(620)],
+                Button("Hướng dẫn", "H", (CENTER - 104, 530), half, DARK_BUTTON, self.open_guide),
+                Button("Thoát", "ESC", (CENTER + 104, 530), half, RED_BUTTON, game.ask_quit), mute_button(688)],
+            "PAUSED": [Button("Tiếp tục", "ESC", (CENTER, 376), big, GREEN_BUTTON, game.resume),
+                       Button("Hướng dẫn", "H", (CENTER, 442), small, DARK_BUTTON, self.open_guide),
+                       Button("Về menu", "Q", (CENTER, 500), small, DARK_BUTTON, game.ask_leave), mute_button(650)],
             "GAME_OVER": end_buttons,
             "VICTORY": end_buttons,
         }
@@ -70,6 +73,12 @@ class Menu:
     def ask(self, title, note, action):
         self.overlay = Question(title, note, action, self.close_overlay)
         self.game.audio.click()
+
+    def open_guide(self):
+        """Đang chơi dở thì xem kỹ năng của chính chiếc xe đang lái."""
+        game = self.game
+        self.overlay = Guide(game.player.kind.id if game.game_state == "PAUSED" else game.tank, self.close_overlay, game.audio.click)
+        game.audio.click()
 
     def close_overlay(self):
         self.overlay = None
@@ -141,6 +150,11 @@ class Menu:
         state = self.game.game_state
         if self.is_waiting():
             return
+        if self.overlay and self.overlay.COVERS:
+            if state == "START_MENU":
+                screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
+            self.draw_overlay(screen)
+            return
         if state == "START_MENU":
             screen.blit(shared_sprite("menu background", lambda: build_background(self.game.walls)), (0, 0))
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
@@ -158,7 +172,7 @@ class Menu:
         elif state in ("PAUSED", "GAME_OVER", "VICTORY"):
             screen.blit(shared_sprite("dim", build_dim), (0, 0))
             if state == "PAUSED":
-                self.draw_panel(screen, 442, 434)
+                self.draw_panel(screen, 460, 450)
                 blit_center(screen, get_title("TẠM DỪNG", 52, TITLE_WHITE), (CENTER, 300))
             else:
                 self.draw_panel(screen, 390, 400)
@@ -178,9 +192,12 @@ class Menu:
         if pointed:
             draw_tip(screen, *pointed)
         if self.overlay:
-            screen.blit(shared_sprite("dim", build_dim), (0, 0))
-            self.overlay.draw(screen)
-            self.draw_buttons(screen, self.overlay.buttons)
+            self.draw_overlay(screen)
+
+    def draw_overlay(self, screen):
+        screen.blit(shared_sprite("dim", build_dim), (0, 0))
+        self.overlay.draw(screen)
+        self.draw_buttons(screen, self.overlay.buttons)
 
     def draw_buttons(self, screen, buttons):
         hovered = self.find_button(pygame.mouse.get_pos()) # Nút nằm dưới bảng thì không sáng lên

@@ -81,6 +81,7 @@ Bắt đầu/Chơi lại |	ENTER / R
 Về menu (khi tạm dừng hoặc hết trận) |	Q (đang chơi dở thì game hỏi lại trước khi bỏ ván)
 Bật/tắt toàn màn hình |	F11
 Tắt/mở tiếng |	M
+Mở hướng dẫn (ở menu hoặc khi tạm dừng) |	H
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
@@ -109,6 +110,7 @@ main.py: Tệp thực thi chính, quản lý luồng game.
 menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
 widgets.py: Nút bấm và thanh kéo dùng chung.
 overlays.py: Các bảng mở đè lên màn hình (bảng hỏi lại).
+guide.py: Màn hướng dẫn. Kỹ năng và con số lấy thẳng từ settings.py nên luôn khớp với game.
 hud.py: HUD trong trận (điểm, máu và năng lượng, kỹ năng, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm). Khung nào che xe thì tự mờ đi.
 ui.py: Khối dựng chung của giao diện: chữ, khung bo góc, thanh máu, icon vẽ bằng code.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).

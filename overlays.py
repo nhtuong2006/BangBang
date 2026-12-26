@@ -1,4 +1,4 @@
-"""Các bảng mở đè lên màn hình đang có, ví dụ bảng hỏi lại. Trạng thái của Game không đổi trong lúc bảng đang mở.
+"""Các bảng mở đè lên màn hình đang có, ví dụ bảng hỏi lại, màn hướng dẫn (guide.py). Trạng thái của Game không đổi trong lúc bảng đang mở.
 
 Khi có bảng thì Menu chỉ nhận nút của bảng, và Game chuyển mọi phím (trừ F11, M) cho handle_key().
 """
@@ -12,6 +12,7 @@ ENTER_KEYS = (pygame.K_RETURN, pygame.K_KP_ENTER)
 
 class Question:
     """Hỏi lại Có/Không trước khi làm việc khó quay lại. Luôn chọn sẵn Không."""
+    COVERS = False
     CENTER_Y = 384
 
     def __init__(self, title, note, action, close):

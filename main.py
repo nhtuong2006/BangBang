@@ -217,6 +217,8 @@ class Game:
                     self.choose_tank()
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
                     self.ask_quit()
+                elif event.key == pygame.K_h:
+                    self.menu.open_guide()
                 for name, keys in zip(DIFFICULTIES, DIFFICULTY_KEYS):
                     if event.key in keys:
                         self.set_difficulty(name)
@@ -249,6 +251,8 @@ class Game:
                     self.resume() # Trở lại chơi
                 elif event.key == pygame.K_q:
                     self.ask_leave()
+                elif event.key == pygame.K_h:
+                    self.menu.open_guide()
 
         # 4. XỬ LÝ SỰ KIỆN: KHI GAME OVER HOẶC CHIẾN THẮNG
         elif self.game_state in ["GAME_OVER", "VICTORY"]:

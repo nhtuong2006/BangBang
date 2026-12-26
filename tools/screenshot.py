@@ -5,6 +5,7 @@
 Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _chon_tank, _tam_dung, _thua, _thang là các
 màn hình ngoài trận. Ảnh _goc_1 tới _goc_4 là bốn góc map, _day_map là đáy map có địch quanh thanh
 kỹ năng, _sap_het_mau là lúc còn 8 máu, _dong_dan là lúc đông đạn hai bên,
+_hoi_lai và _hoi_thoat là bảng hỏi lại, _dem_nguoc là lúc đếm 3-2-1, _huong_dan_1 và _2 là hai trang hướng dẫn,
 _giua_dot là lúc nghỉ giữa hai đợt. _boss_1 tới _boss_4: boss ra mắt, sắp bắn chùm hình quạt, sắp bắn vòng
 tròn lúc dưới nửa máu, và lúc chết.
 """
@@ -247,6 +248,26 @@ def main():
         game.game_state = state
         game.is_new_record = state == "VICTORY"
         save(game, name + suffix + extension)
+    save_overlays(name, extension)
+
+
+def save_overlays(name, extension):
+    """Bảng hỏi lại, đếm ngược và hai trang hướng dẫn."""
+    game = build_scene()
+    game.game_state = "PAUSED"
+    game.ask_leave()
+    save(game, name + "_hoi_lai" + extension)
+    game.menu.close_overlay()
+    game.resume()
+    game.update(Command(), 900)
+    save(game, name + "_dem_nguoc" + extension)
+    game.game_state = "START_MENU"
+    game.ask_quit()
+    save(game, name + "_hoi_thoat" + extension)
+    for page in (0, 1):
+        game.menu.open_guide()
+        game.menu.overlay.turn(page)
+        save(game, f"{name}_huong_dan_{page + 1}{extension}")
 
 
 if __name__ == "__main__":
