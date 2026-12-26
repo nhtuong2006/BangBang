@@ -30,7 +30,7 @@ Kẻ địch đa dạng (AI Enemies):
 
 Vật phẩm hỗ trợ (Items):
 
-💚 Hồi máu (HP), 🟦 Hồi năng lượng (MP) và ⭐ Ngôi sao bất tử.
+💚 Hồi máu (chữ thập), 🟦 Hồi năng lượng (tia sét) và ⭐ Ngôi sao bất tử. Vật phẩm nhấp nháy trong 3 giây cuối trước khi biến mất.
 
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
@@ -45,6 +45,8 @@ Kỹ năng Khiên |	E
 Kỹ năng Bắn chùm |	Q
 Tạm dừng game |	ESC
 Bắt đầu/Chơi lại |	ENTER / R
+Về menu (khi tạm dừng hoặc hết trận) |	Q
+Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 
 🛠 Yêu cầu hệ thống
@@ -66,7 +68,9 @@ Bash
 python main.py
 
 📁 Cấu trúc thư mục
-main.py: Tệp thực thi chính, quản lý luồng game và menu.
+main.py: Tệp thực thi chính, quản lý luồng game.
+menu.py: Menu chính, màn tạm dừng, thắng/thua và các nút bấm.
+ui.py: Khung bo góc, thanh máu, icon vẽ bằng code và HUD trong trận.
 command.py: Lệnh điều khiển một chiếc tank trong một khung hình (hướng đi, góc ngắm, bắn, kỹ năng).
 player_input.py: Đổi bàn phím và chuột thành lệnh.
 ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
@@ -93,7 +97,7 @@ Chạy giả lập nhiều trận không màn hình để kiểm tra AI (số ph
 Bash
 python tools/simulate.py
 
-Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa (lưu ra anh_chup.png):
+Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png...):
 Bash
 python tools/screenshot.py
 

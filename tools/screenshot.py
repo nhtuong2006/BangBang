@@ -2,7 +2,8 @@
 
     python tools/screenshot.py [tên file, mặc định anh_chup.png]
 
-Ảnh thứ hai (thêm đuôi _2) là cảnh lướt, bất tử, khói tan và vết cháy.
+Ảnh _2 là cảnh lướt, bất tử, khói tan và vết cháy. Ảnh _menu, _tam_dung, _thua, _thang là các
+màn hình ngoài trận.
 """
 import math
 import os
@@ -108,6 +109,12 @@ def main():
     save(build_scene(), path)
     name, extension = os.path.splitext(path)
     save(build_second_scene(), name + "_2" + extension)
+    game = build_scene()
+    game.end_time = END_SCREEN_DELAY
+    game.score, game.enemies_killed = 230, 24
+    for state, suffix in [("START_MENU", "_menu"), ("PAUSED", "_tam_dung"), ("GAME_OVER", "_thua"), ("VICTORY", "_thang")]:
+        game.game_state = state
+        save(game, name + suffix + extension)
 
 
 if __name__ == "__main__":
