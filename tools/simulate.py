@@ -368,7 +368,7 @@ def measure_fps(map_id=DEFAULT_MAP, frames=1800):
     game.renderer.prepare(game.map, game.walls)
     game.next_spawn_time = float("inf")
     game.spawn_enemy(BossEnemy)
-    game.enemies[0].has_summoned = True
+    game.enemies[0].calls_left = []
     fake = FakePlayer(random.Random(99))
     times = []
     for _ in range(frames):

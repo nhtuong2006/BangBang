@@ -31,6 +31,10 @@ class EnemyTank(BaseTank):
         self.locked_angle = None # Khác None khi đang khóa hướng bắn (xe bắn tỉa)
         self.controller = None # Nguồn ra lệnh, Game sẽ gắn vào
 
+    def strengthen(self, strength):
+        """Mạnh lên theo đợt, gọi ngay khi vừa vào trận. strength: xem Strength trong waves.py."""
+        self.max_hp = self.hp = round(self.max_hp * strength.hp)
+
     def knock_back(self, angle, distance):
         if not self.IMMOVABLE:
             super().knock_back(angle, distance)
@@ -170,7 +174,11 @@ class BossEnemy(EnemyTank):
         self.attack = "fan"
         self.windup_start = 0
         self.lanes = []                 # Đường bay của từng viên: (điểm đầu, điểm cuối)
-        self.has_summoned = False
+        self.calls_left = [BOSS_RAGE_HP_RATIO] # Các mốc máu còn lại sẽ gọi Kamikaze
+
+    def strengthen(self, strength):
+        self.max_hp = self.hp = round(self.max_hp * strength.boss_hp)
+        self.calls_left = list(strength.boss_calls)
 
     # --- Trạng thái ---
     def is_intro(self):
@@ -189,10 +197,10 @@ class BossEnemy(EnemyTank):
         return game_clock.get_ticks() >= self.ready_at
 
     def take_summons(self):
-        """Số Kamikaze cần gọi ngay lúc này, chỉ khác 0 đúng một lần."""
-        if self.has_summoned or not self.is_raging():
+        """Số Kamikaze cần gọi ngay lúc này. Mỗi mốc máu chỉ gọi đúng một lần."""
+        if not self.calls_left or self.hp >= self.max_hp * self.calls_left[0]:
             return 0
-        self.has_summoned = True
+        self.calls_left.pop(0)
         return BOSS_SUMMONS
 
     # --- Ra đòn ---

@@ -20,7 +20,7 @@ from audio import Audio
 from storage import Storage, get_crash_path, get_save_path
 from ai import BotBrain, World
 from pathfinding import NavMap
-from waves import Waves
+from waves import EndlessWaves, Waves
 from maps import DEFAULT_MAP, MAPS
 from player_input import FOCUS_LOST, PlayerInput
 from game_loop import FixedStep, handle_events, run_steps
@@ -77,6 +77,7 @@ class Game:
         self.big_explosion_frames = self.explosion_frames and [
             load_image(f'explosion{i}.png', (BIG_EXPLOSION_SIZE, BIG_EXPLOSION_SIZE)) for i in range(1, 9)]
 
+        self.endless = False # Đang chọn chế độ vô tận. Ván đang chơi thuộc chế độ nào thì xem self.waves
         self.running = True
         self.countdown = 0  # Còn bao nhiêu ms thì trận đấu chạy tiếp (chỉ ở COUNTDOWN)
         self.last_count = None
@@ -95,11 +96,12 @@ class Game:
     def reset(self):
         game_clock.reset()
         self.next_spawn_time = ENEMY_SPAWN_INTERVAL
-        self.waves = Waves(self.rng)
+        self.waves = (EndlessWaves if self.endless else Waves)(self.rng)
         self.score = 0
         self.end_time = 0 # Đã hết trận được bao lâu
         self.enemies_spawned = 0
         self.enemies_killed = 0
+        self.bosses_killed = 0
         self.damage_taken = Counter() # Loại địch -> lượng máu người chơi đã mất vì nó
         self.player = Tank(*self.map.start, self.tank)
         self.gadgets = []           # Mìn và bẫy đang nằm trên đất
@@ -117,14 +119,22 @@ class Game:
         self.hud.clear()
         self.is_recorded = False    # Kết quả ván này đã được ghi vào kỷ lục chưa
         self.is_new_record = False
+        self.has_unlocked = False   # Ván này vừa mở khóa chế độ vô tận
         self.killer = None          # Loại địch gây ra phát trúng cuối cùng
         self.tutorial = None        # Gợi ý đang hiện, xem tutorial.py. Còn gợi ý thì địch chưa ra
 
     # --- Chuyển màn hình: phím tắt và nút bấm đều gọi các hàm này ---
-    def choose_tank(self):
-        """Mở màn chọn tank và map."""
+    def choose_tank(self, endless=False):
+        """Mở màn chọn tank và map cho chế độ thường hoặc vô tận."""
+        self.endless = endless
         self.game_state = "TANK_SELECT"
         self.audio.click()
+
+    def choose_endless(self):
+        if self.storage.has_won:
+            self.choose_tank(endless=True)
+        else:
+            self.audio.blocked()
 
     def set_tank(self, name):
         self.tank = name
@@ -174,6 +184,7 @@ class Game:
     def go_to_menu(self):
         self.record_result()
         self.game_state = "START_MENU"
+        self.endless = False
         self.audio.click()
 
     def ask_leave(self):
@@ -210,11 +221,15 @@ class Game:
         if self.is_recorded or self.game_state in MENU_STATES:
             return
         self.is_recorded = True
+        if self.endless:
+            return
+        if self.game_state == "VICTORY":
+            self.has_unlocked = self.storage.add_win()
         self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id, self.map.id)
 
     def describe_match(self):
         """Tình hình lúc xảy ra lỗi, để tác giả dựng lại."""
-        return f"Màn hình: {self.game_state}, tank {self.player.kind.id}, mức {self.difficulty}, đợt {self.waves.number}, {len(self.enemies)} địch, map {self.map.name}"
+        return f"Màn hình: {self.game_state}, tank {self.player.kind.id}, mức {self.difficulty}, đợt {self.waves.number}, {len(self.enemies)} địch, map {self.map.name}" + (", vô tận" if self.endless else "")
 
     def save_before_crash(self):
         """Cố giữ kỷ lục của ván đang chơi. Lỗi thêm ở đây thì bỏ qua để còn báo được lỗi gốc."""
@@ -245,6 +260,8 @@ class Game:
             if event.type == pygame.KEYDOWN:
                 if event.key in ENTER_KEYS: # Nhấn ENTER để sang màn chọn tank
                     self.choose_tank()
+                elif event.key == pygame.K_v:
+                    self.choose_endless()
                 elif event.key == pygame.K_q or event.key == pygame.K_ESCAPE:
                     self.ask_quit()
                 elif event.key == pygame.K_h:
@@ -306,6 +323,7 @@ class Game:
         find_place = self.find_open_spawn if enemy_class is BossEnemy else self.find_spawn_position
         x, y = find_place(enemy_class.SIZE)
         enemy = enemy_class(x, y)
+        enemy.strengthen(self.waves.strength)
         self.enemies.append(enemy)
         self.fx.spawned(enemy)
         self.enemies_spawned += 1
@@ -405,7 +423,7 @@ class Game:
         if player.is_shielded or player.is_invincible:
             self.audio.blocked()
             return
-        amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] * player.get_damage_factor() + 0.5)
+        amount = math.floor(amount * DIFFICULTIES[self.difficulty]["damage"] * self.waves.strength.damage * player.get_damage_factor() + 0.5)
         self.damage_taken[source] += min(player.hp, amount)
         player.hp = max(0, player.hp - amount)
         self.fx.tank_hit(player)
@@ -429,6 +447,7 @@ class Game:
             enemy.controller.on_hit(bullet, now)
         if enemy.hp <= 0:
             if isinstance(enemy, BossEnemy):
+                self.bosses_killed += 1
                 self.start_finale(enemy, now)
             else:
                 self.add_explosion(enemy.x, enemy.y)
@@ -524,7 +543,7 @@ class Game:
             self.next_spawn_time = self.waves.break_until = current_time + ENEMY_SPAWN_INTERVAL
         if current_time >= self.next_spawn_time:
             self.next_spawn_time = current_time + WAVE_SPAWN_INTERVAL
-            kind = self.waves.take_next(self.enemies, DIFFICULTIES[self.difficulty]["max_enemies"])
+            kind = self.waves.take_next(self.enemies, self.waves.get_max_enemies(DIFFICULTIES[self.difficulty]["max_enemies"]))
             if kind:
                 self.spawn_enemy(ENEMY_KINDS[kind])
 
@@ -559,7 +578,7 @@ class Game:
             if enemy.controller is None:
                 difficulty = DIFFICULTIES[self.difficulty]
                 enemy.controller = BotBrain(enemy, self.rng, difficulty)
-                enemy.shoot_delay = difficulty["shoot_cooldown"]
+                enemy.shoot_delay = difficulty["shoot_cooldown"] * self.waves.strength.pace
             enemy.slow = self.get_slow(enemy)
             enemy_command = enemy.controller.think(world)
             new_bullets = enemy.update(enemy_command, self.walls, self.tracks)
@@ -692,7 +711,11 @@ class Game:
             if big:
                 self.fx.add_shake(SHAKE_BOSS_DEATH)
         if elapsed >= BOSS_DEATH_TIME:
-            self.game_state = "VICTORY"
+            if self.waves.is_last:
+                self.game_state = "VICTORY"
+            else: # Vô tận: boss chỉ là hết một đợt
+                self.wreck = None
+                self.finish_wave(now)
 
     def get_boss(self):
         return next((enemy for enemy in self.enemies if isinstance(enemy, BossEnemy)), None)
@@ -713,7 +736,7 @@ class Game:
         self.next_spawn_time = self.waves.break_until
         self.enemy_bullets.clear()
         player = self.player
-        healed = min(WAVE_HEAL, player.max_hp - player.hp)
+        healed = min(self.waves.HEAL, player.max_hp - player.hp)
         player.hp += healed
         player.mp = player.max_mp
         if healed > 0:

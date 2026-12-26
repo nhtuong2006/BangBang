@@ -328,6 +328,21 @@ TOTAL_ENEMIES = sum(sum(wave.values()) for wave in WAVES)
 WAVE_BREAK = 5000               # Nghỉ giữa hai đợt
 WAVE_HEAL = 25                  # Máu hồi khi xong một đợt, năng lượng thì hồi đầy
 
+# --- Chế độ vô tận. Đợt n tính bằng công thức trong waves.py từ các số dưới đây ---
+ENDLESS_COUNT = (6, 2, 45)      # Số địch: (gốc, thêm mỗi đợt, nhiều nhất)
+ENDLESS_SHARES = {"kamikaze": (2, 0.25), "sniper": (3, 0.22)} # loại -> (có từ đợt mấy, chiếm bao nhiêu phần). Còn lại là tank thường
+ENDLESS_BOSS_EVERY = 5          # Cứ chừng này đợt có một boss
+ENDLESS_BOSS_ESCORT = 0.7       # Đợt có boss thì số địch khác chỉ còn chừng này
+ENDLESS_HP_GROWTH = (0.01, 0.003)   # (a, b): đợt n nhân 1 + a*(n-1) + b*(n-1)^2, đợt đầu tăng chậm rồi nhanh dần
+ENDLESS_DAMAGE_GROWTH = (0, 0.002)
+ENDLESS_FIRE_PACE = (0.985, 0.6)    # Khoảng nghỉ giữa hai phát bắn: nhân thêm chừng này mỗi đợt, không dưới mức thứ hai
+ENDLESS_MORE_ENEMIES = 6        # Cứ chừng này đợt thì thêm một địch cùng lúc trên map
+ENDLESS_MAX_ENEMIES = 10
+ENDLESS_BOSS_HP_GROWTH = 1.5    # Máu boss sau so với boss trước
+ENDLESS_TWO_CALLS_FROM = 3      # Từ boss thứ mấy thì gọi Kamikaze hai lần
+ENDLESS_SECOND_CALL = 0.25      # Lần gọi thứ hai khi máu còn dưới chừng này
+ENDLESS_WAVE_HEAL = 50
+
 # reaction: từ lúc thấy đến lúc được bắn (ms); aim_error: độ lệch tối đa (độ);
 # shoot_cooldown: thời gian giữa hai phát bắn (ms); damage: hệ số nhân mọi sát thương của địch;
 # max_enemies: số địch tối đa trên map cùng lúc

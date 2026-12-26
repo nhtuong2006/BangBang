@@ -2,7 +2,7 @@
 import pygame
 from settings import *
 from assets import shared_sprite
-from ui import DISABLED_COLOR, GOLD, SCALE, blit_center, get_text, rounded_box, smooth_image
+from ui import DISABLED_COLOR, GOLD, SCALE, blit_center, get_icon, get_text, rounded_box, smooth_image
 
 GREEN_BUTTON = (52, 142, 66)
 RED_BUTTON = (142, 58, 50)
@@ -11,7 +11,7 @@ CENTER = WIDTH // 2
 
 
 class Button:
-    def __init__(self, label, key, center, size, color, action, is_selected=None):
+    def __init__(self, label, key, center, size, color, action, is_selected=None, is_locked=None):
         self.label = label
         self.key = key              # Tên phím tắt ghi trên nút, có thể để trống
         self.rect = pygame.Rect((0, 0), size)
@@ -19,10 +19,11 @@ class Button:
         self.color = color
         self.action = action
         self.is_selected = is_selected or (lambda: False)
+        self.is_locked = is_locked or (lambda: False) # Khóa thì nút xám và có ổ khóa thay cho phím tắt
 
     def draw(self, screen, hovered, pressed):
         label = self.label() if callable(self.label) else self.label
-        image = get_button_image(label, self.key, self.rect.size, self.color, hovered, self.is_selected())
+        image = get_button_image(label, self.key, self.rect.size, self.color, hovered, self.is_selected(), self.is_locked())
         screen.blit(image, self.rect.move(0, 2 if pressed else 0))
 
 
@@ -58,7 +59,7 @@ def _lighter(color, amount):
     return tuple(min(255, c + amount) for c in color)
 
 
-def get_button_image(label, key, size, color, hovered, selected):
+def get_button_image(label, key, size, color, hovered, selected, locked=False):
     def create():
         base = _lighter(color, 26) if hovered else color
         border = GOLD if selected else _lighter(base, 60)
@@ -74,7 +75,9 @@ def get_button_image(label, key, size, color, hovered, selected):
 
         image = smooth_image(size, border, paint)
         middle = width // 2
-        if key:
+        if locked:
+            blit_center(image, get_icon("lock", 22, DISABLED_COLOR), (width - 30, height // 2))
+        elif key:
             key_text = get_text(key, 12, (226, 232, 226))
             chip = rounded_box((max(24, key_text.get_width() + 14), 22), 6, (0, 0, 0, 110))
             chip_rect = chip.get_rect(midright=(width - 12, height // 2))
@@ -84,6 +87,6 @@ def get_button_image(label, key, size, color, hovered, selected):
                 middle = (chip_rect.left + 8) // 2
         text_size = 24 if height > 50 else 20
         blit_center(image, get_text(label, text_size, (0, 0, 0)), (middle + 1, height // 2 + 1))
-        blit_center(image, get_text(label, text_size, GOLD if selected else WHITE), (middle, height // 2 - 1))
+        blit_center(image, get_text(label, text_size, GOLD if selected else DISABLED_COLOR if locked else WHITE), (middle, height // 2 - 1))
         return image
-    return shared_sprite(("button", label, key, size, color, hovered, selected), create)
+    return shared_sprite(("button", label, key, size, color, hovered, selected, locked), create)

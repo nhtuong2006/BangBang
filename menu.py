@@ -21,6 +21,8 @@ from ui import GOLD, PANEL_COLOR, TITLE_GOLD, TITLE_RED, TITLE_WHITE, blit_cente
 from wall import create_walls
 from widgets import CENTER, DARK_BUTTON, GREEN_BUTTON, RED_BUTTON, Button, Slider
 
+UNLOCK_HINT = "Thắng chế độ thường một lần để mở khóa"
+ENDLESS_HINT = "Vô tận: cứ 5 đợt có một boss, địch mạnh dần, chỉ dừng khi bạn bị hạ"
 SELECT_HINT = "Phím ← → hoặc phím số: chọn tank   •   Phím ↑ ↓: chọn map   •   Rê chuột vào biểu tượng kỹ năng để xem giải thích"
 
 
@@ -34,7 +36,7 @@ class Menu:
         big, small, half = (300, 58), (300, 48), (196, 48)
 
         def difficulty_button(i, name):
-            return Button(name, str(i + 1), (CENTER + (i - 1) * 140, 376), (128, 46), DARK_BUTTON,
+            return Button(name, str(i + 1), (CENTER + (i - 1) * 140, 332), (128, 46), DARK_BUTTON,
                           lambda: game.set_difficulty(name), lambda: game.difficulty == name)
 
         def mute_button(y):
@@ -45,7 +47,7 @@ class Menu:
             return [Slider("Nhạc", y, lambda: storage.music_volume, lambda value: game.audio.set_music_volume(value)),
                     Slider("Hiệu ứng", y + 36, lambda: storage.effects_volume, lambda value: game.audio.set_effects_volume(value))]
 
-        self.sliders = {"START_MENU": volume_sliders(606), "PAUSED": volume_sliders(566)}
+        self.sliders = {"START_MENU": volume_sliders(622), "PAUSED": volume_sliders(566)}
 
         def end_buttons(y):
             return [Button("Chơi lại", "R", (CENTER, y), big, GREEN_BUTTON, game.start),
@@ -57,9 +59,10 @@ class Menu:
             "TANK_SELECT": self.cards + self.map_cards + [Button("Vào trận", "ENTER", (842, 576), big, GREEN_BUTTON, game.start),
                                                           Button("Quay lại", "ESC", (842, 648), small, DARK_BUTTON, game.go_to_menu)],
             "START_MENU": [difficulty_button(i, name) for i, name in enumerate(DIFFICULTIES)] + [
-                Button("Bắt đầu", "ENTER", (CENTER, 460), big, GREEN_BUTTON, game.choose_tank),
-                Button("Hướng dẫn", "H", (CENTER - 104, 530), half, DARK_BUTTON, self.open_guide),
-                Button("Thoát", "ESC", (CENTER + 104, 530), half, RED_BUTTON, game.ask_quit), mute_button(688)],
+                Button("Bắt đầu", "ENTER", (CENTER, 418), big, GREEN_BUTTON, game.choose_tank),
+                Button("Vô tận", "V", (CENTER, 481), small, DARK_BUTTON, game.choose_endless, is_locked=lambda: not game.storage.has_won),
+                Button("Hướng dẫn", "H", (CENTER - 104, 560), half, DARK_BUTTON, self.open_guide),
+                Button("Thoát", "ESC", (CENTER + 104, 560), half, RED_BUTTON, game.ask_quit), mute_button(702)],
             "PAUSED": [Button("Tiếp tục", "ESC", (CENTER, 376), big, GREEN_BUTTON, game.resume),
                        Button("Chơi lại", "R", (CENTER - 104, 442), half, DARK_BUTTON, game.ask_restart),
                        Button("Hướng dẫn", "H", (CENTER + 104, 442), half, DARK_BUTTON, self.open_guide),
@@ -175,16 +178,21 @@ class Menu:
             return
         if state == "START_MENU":
             screen.blit(shared_sprite("menu background", build_background), (0, 0))
-            blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 206))
-            blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 332))
-            self.draw_record(screen, 415)
+            blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 176))
+            blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 290))
+            self.draw_record(screen, 371)
+            if not self.game.storage.has_won:
+                blit_center(screen, get_text(UNLOCK_HINT, 14, (190, 202, 190), bold=False), (CENTER, 519))
             version = get_outlined_text(f"v{VERSION}", 14, (206, 216, 206))
             screen.blit(version, version.get_rect(bottomright=(WIDTH - 12, HEIGHT - 10)))
         elif state == "TANK_SELECT":
             screen.blit(shared_sprite("menu background", build_background), (0, 0))
             screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
-            blit_center(screen, get_title("CHỌN TANK VÀ MAP", 42, TITLE_GOLD), (CENTER, 38))
-            self.draw_record(screen, 714)
+            blit_center(screen, get_title("VÔ TẬN: CHỌN TANK VÀ MAP" if self.game.endless else "CHỌN TANK VÀ MAP", 42, TITLE_GOLD), (CENTER, 38))
+            if self.game.endless:
+                blit_center(screen, get_text(ENDLESS_HINT, 15, GOLD, bold=False), (CENTER, 714))
+            else:
+                self.draw_record(screen, 714)
             blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 742))
         elif state == "COUNTDOWN": # Phía dưới xe, nhường chỗ cho chữ báo đợt ở phía trên
             blit_center(screen, get_title(str(self.game.get_countdown()), 120, TITLE_GOLD), (CENTER, 530))
@@ -204,7 +212,10 @@ class Menu:
                 if self.game.is_new_record:
                     blit_center(screen, get_title("KỶ LỤC MỚI!", 26, TITLE_GOLD), (CENTER, top + 197))
                 else:
-                    blit_center(screen, get_text(self.get_record_text(), 15, GOLD, bold=False), (CENTER, top + 197))
+                    text = "Chế độ vô tận" if self.game.endless else self.get_record_text()
+                    blit_center(screen, get_text(text, 15, GOLD, bold=False), (CENTER, top + 197))
+                if self.game.has_unlocked:
+                    blit_center(screen, get_text("Đã mở khóa chế độ Vô tận ở menu chính!", 16, (140, 236, 150)), (CENTER, 554))
                 if not won and self.game.killer:
                     blit_center(screen, get_advice(self.game.killer), (CENTER, 416))
         self.draw_buttons(screen, self.get_screen_buttons())
@@ -232,7 +243,7 @@ class Menu:
 
     def draw_result(self, screen, center_y):
         game = self.game
-        columns = [("Điểm", str(game.score), GOLD), ("Tới đợt", f"{game.waves.number}/{len(WAVES)}", GOLD),
+        columns = [("Điểm", str(game.score), GOLD), ("Tới đợt", game.waves.get_label(), GOLD),
                    ("Đã hạ", str(game.enemies_killed), WHITE), ("Độ khó", game.difficulty, WHITE)]
         for i, (label, value, color) in enumerate(columns):
             x = CENTER + (i - 1.5) * 112

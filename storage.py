@@ -6,6 +6,10 @@ import sys
 from maps import DEFAULT_MAP, MAPS
 from settings import *
 
+# Điểm cao nhất của một ván mà boss chưa chết. File của bản 1.2 trở về trước không ghi đã thắng chưa: kỷ lục cao hơn
+# mức này thì chắc chắn đã hạ boss, còn "tới đợt 5" thì chưa nói lên điều gì
+SCORE_WITHOUT_BOSS = (TOTAL_ENEMIES - 1 + BOSS_SUMMONS) * SCORE_PER_KILL
+
 
 def get_save_path():
     if sys.platform == "win32":
@@ -75,6 +79,9 @@ class Storage:
         self.records, self.record_tanks = _read_records(data)
         saved = _dict(data.get("map_records"))
         self.map_records = {name: _read_records(_dict(saved.get(name))) for name in MAPS if name != DEFAULT_MAP}
+        # Đã thắng chế độ thường lần nào chưa, để mở chế độ vô tận
+        self.has_won = data["has_won"] is True if "has_won" in data else any(
+            record["score"] > SCORE_WITHOUT_BOSS for name in MAPS for record in self.get_records(name)[0].values())
 
     def _read(self):
         if self.path is None:
@@ -90,7 +97,7 @@ class Storage:
         if self.path is None:
             return
         data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "tank": self.tank,
-                "difficulty": self.difficulty, "map": self.map, "tutorial_done": self.tutorial_done,
+                "difficulty": self.difficulty, "map": self.map, "tutorial_done": self.tutorial_done, "has_won": self.has_won,
                 "records": self.records, "record_tanks": self.record_tanks,
                 "map_records": {name: {"records": records, "record_tanks": tanks} for name, (records, tanks) in self.map_records.items()}}
         temporary = self.path + ".tmp"
@@ -121,6 +128,14 @@ class Storage:
         if not self.tutorial_done:
             self.tutorial_done = True
             self.save()
+
+    def add_win(self):
+        """Vừa thắng chế độ thường. True nếu là lần đầu."""
+        if self.has_won:
+            return False
+        self.has_won = True
+        self.save()
+        return True
 
     def get_records(self, map_id):
         """(kỷ lục, tank đã lập kỷ lục) của một map, mỗi thứ chia theo độ khó."""

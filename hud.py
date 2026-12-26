@@ -82,7 +82,7 @@ class Hud:
         """Danh sách (tên, vùng trên màn hình, hàm vẽ). Hàm vẽ nhận mặt vẽ và vùng của khung trên mặt đó."""
         panels = [
             get_counter("score", "left", "Điểm", game.score, GOLD),
-            get_counter("enemies", "right", f"Đợt {game.waves.number}/{len(WAVES)}   Địch còn", game.waves.get_remaining(), (255, 142, 128)),
+            get_counter("enemies", "right", f"Đợt {game.waves.get_label()}   Địch còn", game.waves.get_remaining(), (255, 142, 128)),
         ]
         panels.append(("minimap", MINIMAP_FRAME, lambda surface, rect: self.draw_minimap(surface, rect.inflate(-4, -4), game)))
         boss = game.get_boss()
@@ -236,7 +236,7 @@ class Hud:
         """Chữ lớn báo đợt sắp tới cùng số giây còn được nghỉ, hiện dần và tan dần."""
         now = game_clock.get_ticks()
         fade = min(1, (now - waves.break_started) / BANNER_FADE, (waves.break_until - now) / BANNER_FADE)
-        lines = [(get_title(f"ĐỢT {waves.number}/{len(WAVES)}", 72, TITLE_GOLD), BANNER_Y),
+        lines = [(get_title(f"ĐỢT {waves.get_label()}", 72, TITLE_GOLD), BANNER_Y),
                  (get_outlined_text(f"Bắt đầu sau {waves.get_countdown(now)}", 24, WHITE), BANNER_Y + 62)]
         for image, y in lines:
             image.set_alpha(int(255 * max(0, fade)))

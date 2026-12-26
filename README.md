@@ -57,6 +57,8 @@ Năm đợt địch:
 
 👹 Boss Trùm Thiết Giáp: xe to gấp đôi xe bạn, 900 máu, chậm nhưng không bao giờ rút lui và luôn tìm được chỗ bắn tới bạn. Hai đòn luân phiên là chùm 5 viên hình quạt và vòng 12 viên quanh thân; vùng đỏ trên đất hiện đúng đường đạn 0,8 giây trước khi bắn. Đứng cách boss từ 300px thì lách được qua khe giữa hai viên, gần hơn thì phải dùng khiên hoặc lướt. Dưới nửa máu boss bốc khói, ra đòn nhanh hơn 30% và gọi thêm 2 Kamikaze. Hạ được boss là thắng, nhưng chết cùng lúc với nó vẫn là thua.
 
+♾️ Chế độ Vô tận: mở khóa sau khi thắng chế độ thường một lần, ở map và độ khó nào cũng được. Địch đông và mạnh dần, tối đa 10 xe cùng lúc, cứ 5 đợt có một boss mạnh hơn boss trước. Từ boss thứ ba, nó gọi Kamikaze hai lần. Xong mỗi đợt hồi 50 máu. Không có màn chiến thắng, ván chỉ kết thúc khi bạn bị hạ.
+
 ⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.2), số địch cùng lúc (5 / 6 / 8), tốc độ phản xạ, độ chính xác và nhịp bắn.
 
 Vật phẩm hỗ trợ (Items):
@@ -96,6 +98,7 @@ Tắt/mở tiếng |	M
 Mở hướng dẫn (ở menu hoặc khi tạm dừng) |	H, rồi T để vào tập lái
 Bỏ qua phần tập lái |	ENTER
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
+Vào chế độ Vô tận (ở menu, sau khi mở khóa) |	V
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
 Chọn map (ở màn chọn tank) |	Phím ↑ ↓ hoặc bấm vào ảnh map
@@ -134,7 +137,7 @@ command.py: Lệnh điều khiển một chiếc tank trong một khung hình (h
 game_loop.py: Bước thời gian cố định, để tốc độ game không phụ thuộc FPS của máy.
 player_input.py: Đổi bàn phím và chuột thành lệnh.
 ai.py: AI của địch, đổi những gì nhìn thấy thành lệnh. Không vẽ gì.
-waves.py: Các đợt địch và khoảng nghỉ giữa đợt. Thành phần từng đợt khai báo ở WAVES trong settings.py.
+waves.py: Các đợt địch và khoảng nghỉ giữa đợt. Thành phần từng đợt khai báo ở WAVES trong settings.py, chế độ vô tận tính theo công thức từ các số ENDLESS_ cũng ở đó.
 pathfinding.py: Tìm đường A* trên lưới 40px.
 base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt bánh, vẽ thân xe).
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
