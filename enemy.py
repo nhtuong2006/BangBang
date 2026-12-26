@@ -51,11 +51,13 @@ class EnemyTank(BaseTank):
     def draw(self, surface, offset_x, offset_y):
         draw_x = self.x - offset_x
         draw_y = self.y - offset_y
-        self.draw_body(surface, draw_x, draw_y)
-        self.draw_turret(surface, draw_x, draw_y)
+        alpha = int(255 * self.appear)
+        self.draw_body(surface, draw_x, draw_y, alpha)
+        self.draw_turret(surface, draw_x, draw_y, alpha)
 
     def draw_bars(self, surface, offset_x, offset_y):
-        self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, ENEMY_HP_COLOR)
+        if self.appear == 1:
+            self.draw_bar(surface, offset_x, offset_y, HP_BAR_OFFSET, self.hp / self.max_hp, ENEMY_HP_COLOR)
 
 class SniperEnemy(EnemyTank):
     SIZE = SNIPER_SIZE

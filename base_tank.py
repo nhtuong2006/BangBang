@@ -38,8 +38,9 @@ class BaseTank:
         self.is_hidden = False
         self.reveal_timer = 0
         self.last_command = Command()
-        self.recoil = 0                 # Hai giá trị chỉ để vẽ, Renderer đặt trước mỗi khung hình
+        self.recoil = 0                 # Các giá trị chỉ để vẽ, Renderer đặt trước mỗi khung hình
         self.hit_flash = 0
+        self.appear = 1                 # Đã hiện rõ bao nhiêu, từ 0 tới 1
 
         self.last_track_pos = (self.x, self.y)
         self.track_distance = 20        # Cứ đi được 20 pixel thì in 1 vệt bánh xe
@@ -161,7 +162,7 @@ class BaseTank:
     def draw_shadow(self, surface, offset_x, offset_y):
         """Bóng của thân xe trên mặt đất. Bóng tháp pháo đổ lên thân nên vẽ cùng tháp pháo."""
         dx, dy = TANK_SHADOW_OFFSET
-        self.body_sprite.draw_shadow(surface, self.x - offset_x + dx, self.y - offset_y + dy, self.body_angle)
+        self.body_sprite.draw_shadow(surface, self.x - offset_x + dx, self.y - offset_y + dy, self.body_angle, int(255 * self.appear))
 
     def draw_bar(self, surface, offset_x, offset_y, height, ratio, color):
         """Vẽ một thanh (máu, năng lượng) nằm trên mép xe một khoảng height."""

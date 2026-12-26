@@ -8,8 +8,9 @@ import random
 import pygame
 from settings import *
 from assets import Sprite, make_glow, shared_sprite
+from ui import get_outlined_text
 
-SPARK, SMOKE, DEBRIS = "spark", "smoke", "debris"
+SPARK, SMOKE, DEBRIS, TWINKLE = "spark", "smoke", "debris", "twinkle"
 
 FLASH_TIME = 80
 RECOIL_TIME = 140
@@ -36,6 +37,16 @@ class Particle:
         self.angle, self.spin = angle, spin
 
 
+class Popup:
+    """Một dòng chữ ngắn bay lên rồi tan."""
+    __slots__ = ("x", "y", "text", "color", "size", "started")
+
+    def __init__(self, x, y, text, color, size, started):
+        self.x, self.y = x, y
+        self.text, self.color, self.size = text, color, size
+        self.started = started
+
+
 class Effects:
     def __init__(self):
         self.rng = random.Random()
@@ -50,6 +61,8 @@ class Effects:
         self.next_ghost_time = 0
         self.fired_at = {}      # tank -> lúc vừa bắn
         self.hit_at = {}        # tank -> lúc vừa trúng đạn
+        self.popups = []
+        self.spawned_at = {}    # tank -> lúc vừa xuất hiện
         self.shake_power = 0
         self.shake_started = 0
         self.hurt_at = None
@@ -102,6 +115,19 @@ class Effects:
             self.next_ghost_time = self.time + GHOST_INTERVAL
             self.ghosts.append((tank.x, tank.y, tank.body_sprite, tank.body_angle, self.time))
 
+    def popup(self, x, y, text, color, size=20):
+        self.popups.append(Popup(x + self.rng.uniform(-10, 10), y, text, color, size, self.time))
+        del self.popups[:-MAX_POPUPS]
+
+    def pickup(self, x, y, text, color):
+        """Nhặt được vật phẩm: chữ bay lên cùng một vòng hạt sáng."""
+        self.popup(x, y - 24, text, tuple(min(255, c + 60) for c in color), 22)
+        for i in range(16):
+            self.throw(TWINKLE, x, y, 2 * math.pi * i / 16 + self.rng.uniform(-0.2, 0.2), (70, 230), (380, 760), (3, 5), color)
+
+    def spawned(self, tank):
+        self.spawned_at[tank] = self.time
+
     def hurt(self, source_angle=None):
         """Người chơi vừa mất máu, đòn đánh tới từ hướng source_angle (None = không rõ hướng)."""
         self.hurt_at = self.time
@@ -137,6 +163,8 @@ class Effects:
         self.flashes = [f for f in self.flashes if self.time - f[-1] < FLASH_TIME]
         self.ghosts = [g for g in self.ghosts if self.time - g[-1] < GHOST_TIME]
         self.fired_at = {tank: t for tank, t in self.fired_at.items() if self.time - t < RECOIL_TIME}
+        self.popups = [p for p in self.popups if self.time - p.started < POPUP_TIME]
+        self.spawned_at = {tank: t for tank, t in self.spawned_at.items() if self.time - t < SPAWN_FADE_TIME}
         self.hit_at = {tank: t for tank, t in self.hit_at.items() if self.time - t < HIT_FLASH_TIME}
 
     def _left(self, started, duration):
@@ -150,6 +178,10 @@ class Effects:
     def get_hit_flash(self, tank):
         """Độ trắng (0-255) của xe vừa trúng đạn."""
         return int(210 * self._left(self.hit_at[tank], HIT_FLASH_TIME)) if tank in self.hit_at else 0
+
+    def get_appear(self, tank):
+        """Xe đã hiện rõ bao nhiêu: từ 0 lúc mới xuất hiện tới 1."""
+        return 1 - self._left(self.spawned_at[tank], SPAWN_FADE_TIME) if tank in self.spawned_at else 1
 
     def _shake_left(self):
         return self.shake_power * self._left(self.shake_started, SHAKE_TIME)
@@ -195,6 +227,14 @@ class Effects:
             surface.blit(glow, glow.get_rect(center=(x, y)), special_flags=pygame.BLEND_RGB_ADD)
             sprite.draw(surface, x, y, angle, int(255 * self._left(started, FLASH_TIME) ** 0.5))
 
+    def draw_popups(self, surface, camera_x, camera_y):
+        for p in self.popups:
+            left = self._left(p.started, POPUP_TIME)
+            image = get_outlined_text(p.text, p.size, p.color)
+            image.set_alpha(int(255 * min(1, 2.5 * left)))
+            rise = 46 * (1 - left ** 2) # Bay nhanh lúc đầu rồi chậm lại
+            surface.blit(image, image.get_rect(center=(round(p.x - camera_x), round(p.y - camera_y - rise))))
+
     def draw_edges(self, surface, low_hp):
         """Viền đỏ quanh màn hình khi vừa trúng đạn hoặc sắp hết máu."""
         for side, alpha in enumerate(self.get_edge_alphas(low_hp)):
@@ -219,6 +259,10 @@ class Effects:
                 angle, size = math.radians(p.angle), p.size * (0.5 + 0.5 * left)
                 corners = [(x + math.cos(angle + a) * size, y + math.sin(angle + a) * size) for a in (0, 1.9, 3.4, 4.9)]
                 pygame.draw.polygon(surface, p.color, corners)
+            elif p.kind == TWINKLE:
+                glow = make_glow(12, p.color)
+                surface.blit(glow, glow.get_rect(center=(x, y)), special_flags=pygame.BLEND_RGB_ADD)
+                pygame.draw.circle(surface, WHITE, (x, y), max(1, p.size * left * 0.7))
             else:
                 # Vệt sáng kéo dài theo hướng bay, ngắn và tối dần
                 glow = make_glow(*SPARK_GLOW)

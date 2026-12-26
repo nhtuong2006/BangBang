@@ -1,4 +1,4 @@
-"""HUD trong trận: ô điểm, thanh kỹ năng, bảng máu, bản đồ nhỏ, mũi tên chỉ địch. Khung nào che mất xe thì tự mờ đi."""
+"""HUD trong trận: ô điểm, thanh kỹ năng, bảng máu, bản đồ nhỏ, mũi tên chỉ địch, tâm ngắm. Khung nào che mất xe thì tự mờ đi."""
 import math
 from dataclasses import dataclass
 import pygame
@@ -140,6 +140,9 @@ class Hud:
         paint(layer, rect.move(-area.x, -area.y))
         layer.set_alpha(alpha)
         screen.blit(layer, area)
+
+    def draw_crosshair(self, screen, position):
+        blit_center(screen, get_crosshair(), position)
 
     def draw_minimap(self, surface, rect, game):
         """Bản đồ nhỏ. Tường và bụi cỏ vẽ sẵn một lần, mỗi khung hình chỉ vẽ phần di chuyển."""
@@ -310,6 +313,20 @@ def build_player_marker():
     return Sprite(smooth_image((16, 16), (4, 24, 34), paint))
 
 
+def get_crosshair():
+    """Tâm ngắm trắng viền tối: vòng tròn hở, bốn vạch và một chấm giữa."""
+    def paint(big):
+        middle = big.get_width() // 2
+        for color, grow in (((8, 20, 16), 5), (WHITE, 0)):
+            pygame.draw.circle(big, color, (middle, middle), 44 + grow, 7 + 2 * grow)
+            pygame.draw.circle(big, color, (middle, middle), 6 + grow)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                bar = pygame.Rect(0, 0, *((26, 7) if dx else (7, 26))).inflate(2 * grow, 2 * grow)
+                bar.center = (middle + dx * 52, middle + dy * 52)
+                pygame.draw.rect(big, color, bar, border_radius=4)
+    return shared_sprite("crosshair", lambda: smooth_image((36, 36), (8, 20, 16), paint))
+
+
 def build_arrow():
     """Mũi tên đỏ hướng sang phải."""
     def paint(big):
@@ -337,5 +354,6 @@ def prepare():
                 get_slot(skill, enabled, show_icon)
     get_energy_badge()
     get_enemy_dot()
+    get_crosshair()
     shared_sprite("player marker", build_player_marker)
     shared_sprite("enemy arrow", build_arrow)

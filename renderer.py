@@ -58,6 +58,7 @@ class Renderer:
         for tank in tanks:
             tank.recoil = fx.get_recoil(tank)
             tank.hit_flash = fx.get_hit_flash(tank)
+            tank.appear = fx.get_appear(tank)
 
         # 1. Nền và vệt bánh
         screen.blit(shared_sprite("world", build_world), (0, 0), view.move(BORDER_SIZE, BORDER_SIZE))
@@ -112,6 +113,7 @@ class Renderer:
         fx.draw_edges(screen, 0 < player.hp < player.max_hp * LOW_HP_RATIO)
         for tank in tanks:
             tank.draw_bars(screen, camera_x, camera_y)
+        fx.draw_popups(screen, camera_x, camera_y)
 
     def add_glow(self, x, y, radius, color):
         self.screen.blit(make_glow(radius, color), (round(x - radius), round(y - radius)), special_flags=pygame.BLEND_RGB_ADD)

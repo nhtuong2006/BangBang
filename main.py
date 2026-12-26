@@ -19,12 +19,15 @@ from renderer import Renderer
 from assets import load_image
 from hud import Hud
 from menu import Menu
+from ui import GOLD
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
 
 # Loại xuất hiện nhiều lần thì dễ được chọn hơn
 ENEMY_TYPES = [EnemyTank, EnemyTank, EnemyTank, SniperEnemy, KamikazeEnemy]
+
+PICKUP_TEXTS = {"HP": f"+{ITEM_HP_RESTORE} máu", "MP": f"+{ITEM_MP_RESTORE} năng lượng", "STAR": "Bất tử"}
 
 BUSH_IMAGES = ['bush1.png', 'bush2.png', 'bush3.png']
 
@@ -114,6 +117,8 @@ class Game:
     def handle_event(self, event):
         if event.type == pygame.QUIT:
             self.quit()
+        elif event.type == pygame.KEYDOWN and event.key == pygame.K_F11:
+            pygame.display.toggle_fullscreen()
         self.menu.handle_event(event)
 
         # 1. XỬ LÝ SỰ KIỆN: MÀN HÌNH CHỜ (START MENU)
@@ -153,7 +158,9 @@ class Game:
         # Chọn loại trước vì mỗi loại có kích thước khác nhau
         selected_enemy_class = self.rng.choice(ENEMY_TYPES)
         x, y = self.find_spawn_position(selected_enemy_class.SIZE)
-        self.enemies.append(selected_enemy_class(x, y))
+        enemy = selected_enemy_class(x, y)
+        self.enemies.append(enemy)
+        self.fx.spawned(enemy)
         self.enemies_spawned += 1
 
     def find_spawn_position(self, size):
@@ -219,6 +226,7 @@ class Game:
         self.fx.tank_hit(player)
         self.fx.add_shake(SHAKE_DAMAGE)
         self.fx.hurt(source_angle)
+        self.fx.popup(player.x, player.y - player.size / 2, f"-{amount}", (255, 110, 96))
         if player.hp == 0:
             self.add_explosion(player.x, player.y)
 
@@ -306,6 +314,8 @@ class Game:
                 distance = math.hypot(bullet.x - enemy.x, bullet.y - enemy.y)
                 if distance < (enemy.size // 2) + bullet.radius:
                     enemy.hp -= PLAYER_BULLET_DAMAGE
+                    if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
+                        self.fx.popup(enemy.x, enemy.y - enemy.size / 2, str(PLAYER_BULLET_DAMAGE), WHITE)
                     self.fx.tank_hit(enemy)
                     hit_something = True
                     if enemy.controller:
@@ -317,6 +327,7 @@ class Game:
                             self.items.append(Item(enemy.x, enemy.y, item_type))
                         self.enemies.remove(enemy)
                         self.score += SCORE_PER_KILL
+                        self.fx.popup(enemy.x, enemy.y, f"+{SCORE_PER_KILL}", GOLD, 26)
                         self.enemies_killed += 1
                     break
 
@@ -340,6 +351,7 @@ class Game:
                         self.player.is_invincible = True
                         self.player.invincible_start_time = current_time
                     self.items.remove(item)
+                    self.fx.pickup(item.x, item.y, PICKUP_TEXTS[item.item_type], item.get_color())
 
         for bullet in self.enemy_bullets[:]:
             bullet.move()
@@ -381,10 +393,15 @@ class Game:
                 self.hud.draw(self.screen, self)
         self.menu.draw(self.screen) # Menu chính, hoặc bảng tạm dừng / thắng thua đè lên trận đấu
 
+        playing = self.game_state == "PLAYING"
+        pygame.mouse.set_visible(not playing)
+        if playing:
+            self.hud.draw_crosshair(self.screen, pygame.mouse.get_pos())
+
 
 def main():
     pygame.init()
-    screen = pygame.display.set_mode((WIDTH, HEIGHT))
+    screen = pygame.display.set_mode((WIDTH, HEIGHT), pygame.SCALED) # SCALED: F11 phóng to đúng tỉ lệ, chuột tự đổi tọa độ
     pygame.display.set_caption("Game Bắn Tank 2D - Menu & Luồng Game")
     clock = pygame.time.Clock()
 

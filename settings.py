@@ -46,6 +46,9 @@ PLAYER_RING_RADIUS = 53         # Vòng sáng mảnh dưới xe người chơi
 SCREEN_SHAKE = True             # Đặt False để tắt rung màn hình
 SHAKE_EXPLOSION = 5             # Biên độ rung (pixel)
 SHAKE_DAMAGE = 4
+POPUP_TIME = 850                # Số sát thương và chữ nhặt đồ bay lên trong bao lâu
+MAX_POPUPS = 40
+SPAWN_FADE_TIME = 500           # Địch mới xuất hiện sẽ hiện dần (chỉ là hình ảnh)
 HURT_FLASH_TIME = 450           # Viền màn hình chớp đỏ khi trúng đạn
 LOW_HP_RATIO = 0.3              # Dưới mức này viền đỏ nhịp nhẹ và thanh máu nhấp nháy
 
