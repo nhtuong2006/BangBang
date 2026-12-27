@@ -227,7 +227,7 @@ def test_endless_result_does_not_touch_the_normal_records(endless):
     endless.score, endless.waves.number = 900, 9
     endless.player.hp = 0
     endless.update(Keys(), 16)
-    assert endless.storage.records == Storage().records and not endless.is_new_record
+    assert endless.storage.records == Storage().records
 
 
 # --- Khóa ---

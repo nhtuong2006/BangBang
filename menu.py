@@ -9,6 +9,7 @@ from bullet import Bullet, HomingBullet
 from bush import Bush
 from enemy import EnemyTank, KamikazeEnemy, SniperEnemy
 from fx import Effects
+from game_clock import game_clock
 from map_cards import build_map_cards
 from maps import DEFAULT_MAP, MAPS
 from guide import LIGHT, Guide, draw_enemy, draw_lines, get_enemy
@@ -141,18 +142,20 @@ class Menu:
     def find_button(self, position):
         return next((button for button in self.get_buttons() if button.rect.collidepoint(position)), None)
 
-    def get_record_text(self):
-        """Kỷ lục ở map và độ khó đang chọn."""
-        records, tanks = self.game.storage.get_records(self.game.chosen_map)
+    def get_record_text(self, endless=None):
+        """Kỷ lục ở map và độ khó đang chọn. Không nói rõ thì lấy của chế độ đang chơi."""
+        endless = self.game.endless if endless is None else endless
+        records, tanks = self.game.storage.get_records(self.game.chosen_map, endless)
         record = records[self.game.difficulty]
+        level = f"{'vô tận ' if endless else ''}mức {self.game.difficulty}"
         if not record["wave"]:
-            return f"Chưa có kỷ lục mức {self.game.difficulty}"
+            return f"Chưa có kỷ lục {level}"
         used = tanks[self.game.difficulty]
-        score, wave = f"{record['score']} điểm", f"tới đợt {record['wave']}/{len(WAVES)}"
+        score, wave = f"{record['score']} điểm", f"tới đợt {record['wave']}" + ("" if endless else f"/{len(WAVES)}")
         by_score, by_wave = (TANK_TYPES[used[name]].name for name in ("score", "wave"))
         if not record["score"] or by_score == by_wave:
-            return f"Kỷ lục mức {self.game.difficulty}: {score}, {wave} ({by_wave})"
-        return f"Kỷ lục mức {self.game.difficulty}: {score} ({by_score}), {wave} ({by_wave})"
+            return f"Kỷ lục {level}: {score}, {wave} ({by_wave})"
+        return f"Kỷ lục {level}: {score} ({by_score}), {wave} ({by_wave})"
 
     def draw_record(self, screen, center_y):
         """Ngoài menu thì nói rõ là kỷ lục của map nào."""
@@ -192,16 +195,16 @@ class Menu:
             blit_center(screen, get_title("BANG BANG 2D", 92, TITLE_GOLD), (CENTER, 176))
             blit_center(screen, get_text("Độ khó", 18, (222, 230, 220), bold=False), (CENTER, 290))
             self.draw_record(screen, 371)
-            if not self.game.storage.has_won:
-                blit_center(screen, get_text(UNLOCK_HINT, 14, (190, 202, 190), bold=False), (CENTER, 519))
+            hint = self.get_record_text(endless=True) if self.game.storage.has_won else UNLOCK_HINT
+            blit_center(screen, get_text(hint, 14, GOLD if self.game.storage.has_won else (190, 202, 190), bold=False), (CENTER, 519))
             version = get_outlined_text(f"v{VERSION}", 14, (206, 216, 206))
             screen.blit(version, version.get_rect(bottomright=(WIDTH - 12, HEIGHT - 10)))
         elif state == "TANK_SELECT":
             screen.blit(shared_sprite("menu background", build_background), (0, 0))
             screen.blit(shared_sprite("select dim", lambda: build_dim(90)), (0, 0))
             blit_center(screen, get_title("VÔ TẬN: CHỌN TANK VÀ MAP" if self.game.endless else "CHỌN TANK VÀ MAP", 42, TITLE_GOLD), (CENTER, 38))
-            if self.game.endless:
-                blit_center(screen, get_text(ENDLESS_HINT, 15, GOLD, bold=False), (CENTER, 714))
+            if self.game.endless and not self.game.storage.get_records(self.game.chosen_map, True)[0][self.game.difficulty]["wave"]:
+                blit_center(screen, get_text(ENDLESS_HINT, 15, GOLD, bold=False), (CENTER, 714)) # Chưa có kỷ lục thì giới thiệu chế độ này
             else:
                 self.draw_record(screen, 714)
             blit_center(screen, get_text(SELECT_HINT, 14, (190, 202, 190), bold=False), (CENTER, 742))
@@ -228,8 +231,7 @@ class Menu:
                 if self.game.is_new_record:
                     blit_center(screen, get_title("KỶ LỤC MỚI!", 26, TITLE_GOLD), (CENTER, top + 197))
                 else:
-                    text = "Chế độ vô tận" if self.game.endless else self.get_record_text()
-                    blit_center(screen, get_text(text, 15, GOLD, bold=False), (CENTER, top + 197))
+                    blit_center(screen, fit(get_text(self.get_record_text(), 15, GOLD, bold=False), 464), (CENTER, top + 197))
                 if self.game.has_unlocked:
                     blit_center(screen, get_text("Đã mở khóa chế độ Vô tận ở menu chính!", 16, (140, 236, 150)), (CENTER, 554))
                 if not won and self.game.killer:
@@ -259,14 +261,35 @@ class Menu:
     def draw_panel(self, screen, center_y, height):
         blit_center(screen, rounded_box((500, height), 22, (*PANEL_COLOR[:3], 225), (150, 170, 150, 170)), (CENTER, center_y))
 
-    def draw_result(self, screen, center_y):
+    def get_result(self):
+        """Các cột (tên, giá trị, màu) của bảng kết quả. Vô tận thì thêm thời gian sống và số boss."""
         game = self.game
-        columns = [("Điểm", str(game.score), GOLD), ("Tới đợt", game.waves.get_label(), GOLD),
-                   ("Đã hạ", str(game.enemies_killed), WHITE), ("Độ khó", game.difficulty, WHITE)]
+        kills = [("Đã hạ", str(game.enemies_killed), WHITE)]
+        if game.endless: # Đồng hồ chỉ chạy lúc đang chơi và đứng lại khi hết ván
+            kills = [("Thời gian", format_time(game_clock.get_ticks()), WHITE), ("Địch hạ", str(game.enemies_killed), WHITE),
+                     ("Boss hạ", str(game.bosses_killed), WHITE)]
+        return [("Điểm", str(game.score), GOLD), ("Tới đợt", game.waves.get_label(), GOLD), *kills, ("Độ khó", game.difficulty, WHITE)]
+
+    def draw_result(self, screen, center_y):
+        columns = self.get_result()
+        gap = min(112, 480 // len(columns)) # Nhiều cột thì xếp sát lại, số quá dài thì thu nhỏ cho vừa cột
         for i, (label, value, color) in enumerate(columns):
-            x = CENTER + (i - 1.5) * 112
-            blit_center(screen, get_text(label, 16, (176, 190, 178), bold=False), (x, center_y - 16))
-            blit_center(screen, get_text(value, 26, color), (x, center_y + 12))
+            x = CENTER + (i - (len(columns) - 1) / 2) * gap
+            blit_center(screen, fit(get_text(label, 16, (176, 190, 178), bold=False), gap - 8), (x, center_y - 16))
+            blit_center(screen, fit(get_text(value, 26 if gap == 112 else 22, color), gap - 8), (x, center_y + 12))
+
+
+def fit(image, width):
+    """Thu nhỏ ảnh chữ cho vừa bề ngang."""
+    if image.get_width() <= width:
+        return image
+    return pygame.transform.smoothscale(image, (width, round(image.get_height() * width / image.get_width())))
+
+
+def format_time(milliseconds):
+    minutes, seconds = divmod(int(milliseconds) // 1000, 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
 
 
 def get_advice(kind):

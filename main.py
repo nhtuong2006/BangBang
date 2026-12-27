@@ -248,11 +248,9 @@ class Game:
         if self.is_recorded or self.game_state in MENU_STATES:
             return
         self.is_recorded = True
-        if self.endless:
-            return
         if self.game_state == "VICTORY":
             self.has_unlocked = self.storage.add_win()
-        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id, self.map.id)
+        self.is_new_record = self.storage.add_result(self.difficulty, self.score, self.waves.number, self.player.kind.id, self.map.id, self.endless)
 
     def describe_match(self):
         """Tình hình lúc xảy ra lỗi, để tác giả dựng lại."""

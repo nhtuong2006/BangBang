@@ -57,7 +57,7 @@ Năm đợt địch:
 
 👹 Boss Trùm Thiết Giáp: xe to gấp đôi xe bạn, 900 máu, chậm nhưng không bao giờ rút lui và luôn tìm được chỗ bắn tới bạn. Hai đòn luân phiên là chùm 5 viên hình quạt và vòng 12 viên quanh thân; vùng đỏ trên đất hiện đúng đường đạn 0,8 giây trước khi bắn. Đứng cách boss từ 300px thì lách được qua khe giữa hai viên, gần hơn thì phải dùng khiên hoặc lướt. Dưới nửa máu boss bốc khói, ra đòn nhanh hơn 30% và gọi thêm 2 Kamikaze. Hạ được boss là thắng, nhưng chết cùng lúc với nó vẫn là thua.
 
-♾️ Chế độ Vô tận: mở khóa sau khi thắng chế độ thường một lần, ở map và độ khó nào cũng được. Địch đông và mạnh dần, tối đa 10 xe cùng lúc, cứ 5 đợt có một boss mạnh hơn boss trước. Từ boss thứ ba, nó gọi Kamikaze hai lần. Địch bắt đầu dày máu hơn từ đợt 6. Xong mỗi đợt hồi nửa thanh máu gốc của tank. Không có màn chiến thắng, ván chỉ kết thúc khi bạn bị hạ.
+♾️ Chế độ Vô tận: mở khóa sau khi thắng chế độ thường một lần, ở map và độ khó nào cũng được. Địch đông và mạnh dần, tối đa 10 xe cùng lúc, cứ 5 đợt có một boss mạnh hơn boss trước. Từ boss thứ ba, nó gọi Kamikaze hai lần. Địch bắt đầu dày máu hơn từ đợt 6. Xong mỗi đợt hồi nửa thanh máu gốc của tank. Không có màn chiến thắng, ván chỉ kết thúc khi bạn bị hạ. Bảng kết quả cho biết thời gian sống (không tính lúc tạm dừng và chọn nâng cấp), số địch và số boss đã hạ.
 
 🃏 Nâng cấp (chỉ ở chế độ Vô tận): xong mỗi đợt, trận đấu dừng lại và hiện 3 thẻ, bạn chọn một bằng chuột hoặc phím 1 - 3, không giới hạn thời gian. Có 12 loại chia ba bậc Thường, Hiếm, Huyền thoại, mỗi loại chỉ cộng dồn được vài lần. Dù giảm hồi chiêu tới đâu, khiên, giáp và ẩn thân cũng không phủ quá nửa thời gian. Chơi lại là hết sạch. Những gì đã chọn hiện ở màn tạm dừng và bảng kết quả, rê chuột vào để xem tác dụng.
 
@@ -79,7 +79,7 @@ Dễ nhìn khi chiến đấu:
 
 🔊 Mỗi loại súng một tiếng riêng, tiếng ở xa thì nhỏ hơn và lệch trái/phải theo vị trí. Có cảnh báo khi sniper ngắm, Kamikaze lao tới (bíp dồn dần), boss tụ đòn và khi bạn sắp hết máu. Nhạc nền đổi theo menu, chiến đấu và boss. Địch nấp trong bụi không bị lộ vị trí qua tiếng. Máy không có loa thì game vẫn chạy, chỉ im lặng.
 
-🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng map và từng độ khó, kèm tank đã dùng. Kỷ lục từ bản 1.1 trở về trước là của Đồng Cỏ. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
+🏆 Chỉnh âm lượng nhạc và hiệu ứng ở menu hoặc màn tạm dừng. Điểm cao nhất và đợt xa nhất được lưu riêng cho từng map và từng độ khó, kèm tank đã dùng. Chế độ Vô tận có kỷ lục riêng, không giới hạn số đợt, xem ở menu và màn chọn tank. Kỷ lục từ bản 1.1 trở về trước là của Đồng Cỏ. Cài đặt và kỷ lục nằm trong save.json ở thư mục người dùng (Windows: %APPDATA%\BangBang); xóa file này là về mặc định.
 
 Hiệu ứng hình ảnh: Vết bánh xe in trên mặt đất, hiệu ứng nổ tung 8 giai đoạn, bụi cỏ và tường gạch được vẽ bằng thuật toán.
 
@@ -146,7 +146,7 @@ base_tank.py: Phần chung của mọi xe tank (di chuyển, va chạm, vệt b�
 renderer.py: Vẽ thế giới trong trận theo thứ tự lớp (nền, vệt bánh, bóng, tường, xe, bụi cỏ, đạn, nổ).
 fx.py: Hiệu ứng (chớp lửa, tia lửa, khói, mảnh vỡ, vết cháy, bóng mờ, rung, viền đỏ, số sát thương). Chỉ là hình ảnh, không ảnh hưởng lối chơi.
 audio.py: Âm thanh. Game báo sự kiện giống như với fx.py; lớp này lo vị trí, số tiếng cùng lúc, ưu tiên cảnh báo và chuyển nhạc.
-storage.py: Lưu cài đặt và kỷ lục (theo map và độ khó) vào thư mục người dùng.
+storage.py: Lưu cài đặt và kỷ lục (theo chế độ, map và độ khó) vào thư mục người dùng.
 sounds/: Các file .wav do tools/make_sounds.py tạo ra, không tải từ đâu về.
 tank.py: Xe của người chơi và các kỹ năng.
 tanks.py: Đọc bảng TANKS trong settings.py. Thêm tank mới từ các kỹ năng có sẵn chỉ cần thêm một mục vào TANKS; kỹ năng hoàn toàn mới thì viết thêm trong tank.py.

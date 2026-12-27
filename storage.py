@@ -9,6 +9,7 @@ from settings import *
 # Điểm cao nhất của một ván mà boss chưa chết. File của bản 1.2 trở về trước không ghi đã thắng chưa: kỷ lục cao hơn
 # mức này thì chắc chắn đã hạ boss, còn "tới đợt 5" thì chưa nói lên điều gì
 SCORE_WITHOUT_BOSS = (TOTAL_ENEMIES - 1 + BOSS_SUMMONS) * SCORE_PER_KILL
+MAX_ENDLESS_WAVE = 10 ** 6 # Vô tận không có đợt cuối, chỉ chặn số vô lý trong file hỏng
 
 
 def get_save_path():
@@ -44,20 +45,25 @@ def _dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def _read_records(data):
+def _read_records(data, last_wave=len(WAVES)):
     """(kỷ lục, tank đã lập kỷ lục) của từng độ khó. Mục nào thiếu hoặc hỏng thì tính là chưa có.
 
     Điểm cao nhất và đợt xa nhất có thể do hai tank khác nhau. Để tank riêng khỏi kỷ lục nên file cũ vẫn đọc được,
     và bản game cũ cũng đọc được file mới. File cũ chưa ghi tank: hồi đó chỉ có Cân Bằng.
+    last_wave: đợt xa nhất có thể có, số lớn hơn là file hỏng.
     """
     saved, used = _dict(data.get("records")), _dict(data.get("record_tanks"))
     records, tanks = {}, {}
     for name in DIFFICULTIES:
         record, tank = _dict(saved.get(name)), _dict(used.get(name))
         records[name] = {"score": int(_number(record.get("score"), 0, 10 ** 9, 0)),
-                         "wave": int(_number(record.get("wave"), 0, len(WAVES), 0))}
+                         "wave": int(_number(record.get("wave"), 0, last_wave, 0))}
         tanks[name] = {"score": _tank(tank.get("score")), "wave": _tank(tank.get("wave"))}
     return records, tanks
+
+
+def _write_records(maps):
+    return {name: {"records": records, "record_tanks": tanks} for name, (records, tanks) in maps.items()}
 
 
 class Storage:
@@ -79,6 +85,9 @@ class Storage:
         self.records, self.record_tanks = _read_records(data)
         saved = _dict(data.get("map_records"))
         self.map_records = {name: _read_records(_dict(saved.get(name))) for name in MAPS if name != DEFAULT_MAP}
+        # Kỷ lục vô tận để riêng, map nào cũng nằm ở đây. File của bản 1.2 trở về trước chưa có mục này
+        saved = _dict(data.get("endless_records"))
+        self.endless_records = {name: _read_records(_dict(saved.get(name)), MAX_ENDLESS_WAVE) for name in MAPS}
         # Đã thắng chế độ thường lần nào chưa, để mở chế độ vô tận
         self.has_won = data["has_won"] is True if "has_won" in data else any(
             record["score"] > SCORE_WITHOUT_BOSS for name in MAPS for record in self.get_records(name)[0].values())
@@ -99,7 +108,7 @@ class Storage:
         data = {"music": round(self.music_volume, 2), "effects": round(self.effects_volume, 2), "muted": self.muted, "tank": self.tank,
                 "difficulty": self.difficulty, "map": self.map, "tutorial_done": self.tutorial_done, "has_won": self.has_won,
                 "records": self.records, "record_tanks": self.record_tanks,
-                "map_records": {name: {"records": records, "record_tanks": tanks} for name, (records, tanks) in self.map_records.items()}}
+                "map_records": _write_records(self.map_records), "endless_records": _write_records(self.endless_records)}
         temporary = self.path + ".tmp"
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
@@ -137,13 +146,15 @@ class Storage:
         self.save()
         return True
 
-    def get_records(self, map_id):
-        """(kỷ lục, tank đã lập kỷ lục) của một map, mỗi thứ chia theo độ khó."""
+    def get_records(self, map_id, endless=False):
+        """(kỷ lục, tank đã lập kỷ lục) của một map ở chế độ thường hoặc vô tận, mỗi thứ chia theo độ khó."""
+        if endless:
+            return self.endless_records[map_id]
         return (self.records, self.record_tanks) if map_id == DEFAULT_MAP else self.map_records[map_id]
 
-    def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
-        """Ghi nhận một ván. True nếu phá kỷ lục điểm hoặc tới đợt xa hơn trước ở map và độ khó đó."""
-        records, tanks = self.get_records(map_id)
+    def add_result(self, difficulty, score, wave, tank=DEFAULT_TANK, map_id=DEFAULT_MAP, endless=False):
+        """Ghi nhận một ván. True nếu phá kỷ lục điểm hoặc tới đợt xa hơn trước ở map, độ khó và chế độ đó."""
+        records, tanks = self.get_records(map_id, endless)
         record = records[difficulty]
         # Ván đầu tiên luôn tới đợt 1, chưa phải thành tích
         is_new = score > record["score"] or wave > max(1, record["wave"])
