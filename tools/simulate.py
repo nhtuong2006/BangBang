@@ -3,8 +3,10 @@
     python tools/simulate.py [số trận mỗi độ khó, mặc định 20] [seed đầu tiên]
     python tools/simulate.py tanks [số trận mỗi tank, mặc định 30] [độ khó, mặc định Vừa]     so sánh các tank
     python tools/simulate.py maps [số trận mỗi tank ở mỗi map, mặc định 30] [độ khó, mặc định Vừa]   so sánh các map
+    python tools/simulate.py endless [số ván mỗi tank, mặc định 13] [độ khó, mặc định Vừa]   chế độ vô tận, chọn nâng cấp ngẫu nhiên
+    python tools/simulate.py upgrades [số ván mỗi tank, mặc định 6] [độ khó, mặc định Vừa]   cho sẵn từng nâng cấp để tìm cái quá mạnh
 
-Hai cách đầu chạy ở Đồng Cỏ. Muốn map khác thì thêm mã hoặc tên map, ví dụ: python tools/simulate.py 20 "Sa Mạc"
+Hai cách đầu chạy ở Đồng Cỏ, hai cách cuối chia đều các map. Muốn map khác thì thêm mã hoặc tên map, ví dụ: python tools/simulate.py 20 "Sa Mạc"
 
 Người chơi giả biết né đạn, giữ khoảng cách, dùng kỹ năng, nhặt vật phẩm và chết thật. Nó phản xạ
 chậm và ngắm lệch như người, nhưng không phải người: hãy dùng để so sánh các mức với nhau và so
@@ -19,6 +21,7 @@ import sys
 import time
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import dataclass
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
@@ -36,9 +39,14 @@ from maps import DEFAULT_MAP, MAPS
 from settings import *
 from tank import Tank
 from tanks import TANK_TYPES
+from upgrades import UPGRADE_TYPES
 
 FRAME = 1000 / FPS
 MATCH_LIMIT = 15 * 60 * 1000 # Trận dài hơn mức này thì dừng và tính là chưa xong
+ENDLESS_LIMIT = 60 * 60 * 1000
+ENDLESS_RANDOM = "random"   # Chọn bừa một thẻ sau mỗi đợt
+ENDLESS_FURTHEST = 40       # Không ván nào được vượt đợt này
+EARLY_WAVES, LATER_WAVE = 5, 10 # So ván có và không có một nâng cấp: tính các lần chọn sau 5 đợt đầu, xem có qua đợt 10 không
 STUCK_LIMIT = 3000      # Muốn đi, hoặc đang PATROL/CHASE/SEARCH, mà không nhích quá 20px trong chừng này ms
 WANDER_LIMIT = 10000    # PATROL/CHASE/SEARCH mà loanh quanh trong bán kính 60px
 KIND_NAMES = {"tank": "tank thường", "sniper": "sniper", "kamikaze": "Kamikaze", "boss": "boss"}
@@ -297,7 +305,7 @@ class StillnessWatch:
             self.cases.append((type(bot).__name__, bot.controller.state, int(bot.x), int(bot.y)))
 
 
-def new_game(seed, difficulty, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
+def new_game(seed, difficulty, tank=DEFAULT_TANK, map_id=DEFAULT_MAP, endless=False):
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     random.seed(seed)
@@ -308,6 +316,9 @@ def new_game(seed, difficulty, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
     if tank != game.tank or map_id != DEFAULT_MAP:
         game.tank = tank
         game.player = Tank(*game.map.start, tank)
+    if endless:
+        game.endless = True
+        game.reset()
     game.game_state = "PLAYING"
     game.update(Command(), FRAME)
     return game
@@ -315,7 +326,12 @@ def new_game(seed, difficulty, tank=DEFAULT_TANK, map_id=DEFAULT_MAP):
 
 def play(job):
     seed, difficulty, tank, map_id = job
-    game = new_game(seed, difficulty, tank, map_id)
+    stats, stuck, wander = watch(new_game(seed, difficulty, tank, map_id), seed, tank)
+    return difficulty, seed, stats, stuck, wander
+
+
+def watch(game, seed, tank, limit=MATCH_LIMIT, after_wave=None):
+    """Chơi một ván tới hết và ghi lại mọi thứ. after_wave: được gọi mỗi khi trận đấu dừng lại chờ chọn nâng cấp."""
     fake = PLAYERS.get(tank, FakePlayer)(random.Random(seed + 1000))
     stats = collections.Counter()
     stuck, wander = StillnessWatch(20, STUCK_LIMIT), StillnessWatch(60, WANDER_LIMIT)
@@ -323,7 +339,10 @@ def play(job):
     known = set()
     now = 0
     game.audio.skill_used = lambda skill: stats.update({"skill " + skill: 1})
-    while game.game_state == "PLAYING" and now < MATCH_LIMIT:
+    while game.game_state in ("PLAYING", "UPGRADE") and now < limit:
+        if game.game_state == "UPGRADE":
+            after_wave(game)
+            continue
         before = {id(b) for b in game.enemy_bullets}
         camera = pygame.Rect(*game.get_camera(), WIDTH, HEIGHT) # Khung nhìn lúc địch quyết định bắn
         game.update(fake.command(game), FRAME)
@@ -348,7 +367,7 @@ def play(job):
             stats["state " + bot.controller.state] += 1
             wants_to_move = bot.last_command.move_x != 0 or bot.last_command.move_y != 0
             should_move = bot.controller.state in ("PATROL", "CHASE", "SEARCH")
-            stuck.check(bot, wants_to_move or should_move, now)
+            stuck.check(bot, (wants_to_move or should_move) and not bot.is_rooted(), now) # Boss đứng yên để ngắm và bắn là đúng
             wander.check(bot, should_move, now)
     stats["killed"] = game.enemies_killed
     stats["won"] = game.game_state == "VICTORY"
@@ -357,7 +376,45 @@ def play(job):
     stats["wave"] = game.waves.number
     for kind, amount in game.damage_taken.items():
         stats["damage " + kind] += amount
-    return difficulty, seed, stats, stuck.cases, wander.cases
+    return stats, stuck.cases, wander.cases
+
+
+@dataclass
+class EndlessRun:
+    tank: str
+    plan: object        # ENDLESS_RANDOM, hoặc các nâng cấp cho sẵn từ đầu ván
+    wave: int
+    seconds: float
+    picks: list         # Nâng cấp đã chọn, theo thứ tự
+    killer: str
+    bosses: int
+    stuck: int
+    off_screen: int
+
+
+def play_endless(job):
+    """Một ván vô tận. job: (seed, độ khó, tank, map, plan). plan là các nâng cấp cho sẵn thì giữa ván không chọn gì thêm."""
+    seed, difficulty, tank, map_id, plan = job
+    game = new_game(seed, difficulty, tank, map_id, endless=True)
+    rng, picks = random.Random(seed + 2000), []
+    if plan != ENDLESS_RANDOM:
+        for name in plan:
+            game.player.add_upgrade(name)
+
+    def after_wave(game):
+        game.update(Command(), END_SCREEN_DELAY)
+        if plan == ENDLESS_RANDOM:
+            i = rng.randrange(len(game.cards))
+            picks.append(game.cards[i].id)
+            game.choose_upgrade(i)
+        else:
+            game.cards = None
+            game.resume()
+        game.update(Command(), RESUME_COUNTDOWN)
+
+    stats, stuck, _ = watch(game, seed, tank, ENDLESS_LIMIT, after_wave)
+    return EndlessRun(tank, plan, game.waves.number, stats["seconds"], picks, game.killer, game.bosses_killed, len(stuck),
+                      sum(stats["off_screen " + kind] for kind in KIND_NAMES))
 
 
 def measure_fps(map_id=DEFAULT_MAP, frames=1800):
@@ -384,6 +441,31 @@ def measure_fps(map_id=DEFAULT_MAP, frames=1800):
         times.append((time.perf_counter() - start) * 1000)
     times.sort()
     return count, sum(times) / len(times), times[int(len(times) * 0.99)], times[-1]
+
+
+def measure_endless_fps(number=30, map_id=DEFAULT_MAP, frames=1800):
+    """Thời gian một khung hình ở đợt rất xa: luôn đủ địch tối đa, người chơi có đủ mọi nâng cấp."""
+    tank = "scout" # Bắn nhanh nhất nên nhiều đạn nhất
+    game = new_game(99, list(DIFFICULTIES)[-1], tank, map_id, endless=True)
+    game.renderer.prepare(game.map, game.walls)
+    for name, kind in UPGRADE_TYPES.items():
+        for _ in range(kind.limit):
+            game.player.add_upgrade(name)
+    game.waves.start(number)
+    fake, times = PLAYERS[tank](random.Random(99)), []
+    for _ in range(frames):
+        while len(game.enemies) < ENDLESS_MAX_ENEMIES:
+            game.spawn_enemy()
+        game.next_spawn_time = float("inf")
+        game.player.hp = game.player.max_hp
+        command = fake.command(game)
+        start = time.perf_counter()
+        game.update(command, FRAME)
+        game.draw()
+        pygame.display.flip()
+        times.append((time.perf_counter() - start) * 1000)
+    times.sort()
+    return sum(times) / len(times), times[int(len(times) * 0.99)], times[-1]
 
 
 def share(part, whole):
@@ -437,6 +519,58 @@ def compare_maps(matches=30, difficulty=DEFAULT_DIFFICULTY):
               f"bắn bị tường chắn {share(total['blocked'], total['shots'])}, chưa xong {total['unfinished']}")
 
 
+def mean(values):
+    values = list(values)
+    return sum(values) / len(values) if values else 0
+
+
+def run_endless(plans, matches, difficulty, map_id):
+    """Mọi kế hoạch chơi cùng một loạt seed. Không nói rõ map thì chia đều các map."""
+    maps = [map_id] if map_id else list(MAPS)
+    jobs = [(seed, difficulty, tank, maps[seed % len(maps)], plan) for plan in plans for seed in range(matches) for tank in TANK_TYPES]
+    with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) * 2 // 3)) as pool:
+        return list(pool.map(play_endless, jobs))
+
+
+def report_endless(matches, difficulty, map_id=None):
+    average, p99, worst = measure_endless_fps(map_id=map_id or DEFAULT_MAP)
+    print(f"Khung hình ở đợt 30 với {ENDLESS_MAX_ENEMIES} địch: trung bình {average:.1f} ms, 99% dưới {p99:.1f} ms, chậm nhất {worst:.1f} ms (cần 99% dưới 16 ms)")
+    runs = run_endless([ENDLESS_RANDOM], matches, difficulty, map_id)
+    print(f"\nVô tận, {matches} ván mỗi tank, mức {difficulty}, nâng cấp chọn ngẫu nhiên:")
+    for tank, name in [(None, "Tất cả")] + [(tank, kind.name) for tank, kind in TANK_TYPES.items()]:
+        group = [run for run in runs if tank in (None, run.tank)]
+        waves = sorted(run.wave for run in group)
+        print(f"  {name:11} tới đợt {mean(waves):4.1f} (gần nhất {waves[0]}, giữa {waves[len(waves) // 2]}, xa nhất {waves[-1]})  "
+              f"{mean(run.seconds for run in group) / 60:4.1f} phút/ván  hạ {mean(run.bosses for run in group):.1f} boss")
+    killers = collections.Counter(run.killer for run in runs)
+    print("  Bị hạ bởi: " + ", ".join(f"{KIND_NAMES.get(kind, 'chưa xong')} {share(n, len(runs))}" for kind, n in killers.most_common()))
+    print(f"  Ván vượt đợt {ENDLESS_FURTHEST}: {sum(run.wave > ENDLESS_FURTHEST for run in runs)} (mục tiêu 0)  Bot kẹt: {sum(run.stuck for run in runs)}  "
+          f"Bắn từ ngoài khung nhìn: {sum(run.off_screen for run in runs)}")
+
+    # Ván sống lâu thì nhặt được nhiều hơn, nên chỉ so các ván đã qua đợt 5 và chỉ tính những gì chọn trong 5 đợt đó
+    alive = [run for run in runs if run.wave > EARLY_WAVES]
+    print(f"\nTrong {len(alive)} ván qua được đợt {EARLY_WAVES}, tỉ lệ qua đợt {LATER_WAVE} khi CÓ / KHÔNG CÓ nâng cấp trong {EARLY_WAVES} lần chọn đầu:")
+    for name, kind in UPGRADE_TYPES.items():
+        owned = [run for run in alive if name in run.picks[:EARLY_WAVES]]
+        others = [run for run in alive if name not in run.picks[:EARLY_WAVES]]
+        rates = [share(sum(run.wave > LATER_WAVE for run in group), len(group)) for group in (owned, others)]
+        print(f"  {kind.name:16} {rates[0]:>4} / {rates[1]:>4}   ({len(owned)} ván có, tới đợt {mean(run.wave for run in owned):.1f} / {mean(run.wave for run in others):.1f})")
+
+
+def report_upgrades(matches, difficulty, map_id=None):
+    """Cho sẵn một nâng cấp ở mức tối đa ngay từ đầu, giữa ván không chọn gì. Công bằng hơn cách so ván có và không có."""
+    plans = [()] + [(name,) * kind.limit for name, kind in UPGRADE_TYPES.items()]
+    runs = run_endless(plans, matches, difficulty, map_id)
+    print(f"Mỗi nâng cấp ở mức tối đa từ đầu ván, {matches} ván mỗi tank, mức {difficulty}:")
+    base = mean(run.wave for run in runs if run.plan == ())
+    for plan in plans:
+        group = [run for run in runs if run.plan == plan]
+        waves = mean(run.wave for run in group)
+        name = f"{UPGRADE_TYPES[plan[0]].name} x{len(plan)}" if plan else "Không có gì"
+        extra = f"  (thêm {waves - base:+.1f} đợt, mỗi lần chọn {(waves - base) / len(plan):+.2f})" if plan else ""
+        print(f"  {name:19} tới đợt {waves:4.1f}  {mean(run.seconds for run in group) / 60:4.1f} phút{extra}")
+
+
 def split_map(arguments):
     """Tách mã hoặc tên map khỏi các tham số còn lại. Không ghi map thì là Đồng Cỏ."""
     names = {unicodedata.normalize("NFC", text).casefold(): game_map.id for game_map in MAPS.values() for text in (game_map.id, game_map.name)}
@@ -452,11 +586,15 @@ def split_map(arguments):
 
 def main():
     arguments, map_id = split_map(sys.argv[1:])
-    mode = arguments.pop(0) if arguments[:1] in (["tanks"], ["maps"]) else None
+    mode = arguments.pop(0) if arguments[:1] in (["tanks"], ["maps"], ["endless"], ["upgrades"]) else None
     numbers = [text for text in arguments if text.isdigit()]
     words = [text for text in arguments if not text.isdigit()]
     if len(words) > (1 if mode else 0) or any(word not in DIFFICULTIES for word in words):
         sys.exit(f"Không hiểu: {', '.join(words)}. Các map: " + ", ".join(f"{m.id} ({m.name})" for m in MAPS.values()) + ". Các mức: " + ", ".join(DIFFICULTIES))
+    if mode in ("endless", "upgrades"):
+        chosen = map_id if len(arguments) < len(sys.argv) - 2 else None # Có ghi rõ map
+        report, usual = (report_endless, 13) if mode == "endless" else (report_upgrades, 6)
+        return report(int(numbers[0]) if numbers else usual, words[0] if words else DEFAULT_DIFFICULTY, chosen)
     if mode:
         settings = (int(numbers[0]) if numbers else 30, words[0] if words else DEFAULT_DIFFICULTY)
         if map_id != DEFAULT_MAP and mode == "tanks":

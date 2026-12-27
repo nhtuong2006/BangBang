@@ -24,7 +24,8 @@ NORMAL_STRENGTH = Strength()
 
 class Waves:
     """Chế độ thường: đúng các đợt trong WAVES rồi thắng."""
-    HEAL = WAVE_HEAL
+    BREAK = WAVE_BREAK
+    HAS_UPGRADES = False
 
     def __init__(self, rng):
         self.rng = rng
@@ -50,6 +51,10 @@ class Waves:
         """Số địch cùng lúc trên map. base: mức của độ khó."""
         return base
 
+    def get_heal(self, player):
+        """Máu hồi khi xong một đợt."""
+        return WAVE_HEAL
+
     def get_label(self):
         """Đang ở đợt mấy, để hiện lên màn hình."""
         return f"{self.number}/{len(WAVES)}"
@@ -58,7 +63,7 @@ class Waves:
         """Sang đợt sau, bắt đầu bằng một khoảng nghỉ."""
         self.start(self.number + 1)
         self.break_started = now
-        self.break_until = now + WAVE_BREAK
+        self.break_until = now + self.BREAK
 
     @property
     def is_last(self):
@@ -94,7 +99,8 @@ class Waves:
 
 class EndlessWaves(Waves):
     """Chế độ vô tận: không có đợt cuối, địch đông và mạnh dần."""
-    HEAL = ENDLESS_WAVE_HEAL
+    BREAK = ENDLESS_SPAWN_DELAY # Trước đó người chơi đã chọn nâng cấp và chờ đếm 3-2-1
+    HAS_UPGRADES = True
     is_last = False
 
     def get_counts(self, number):
@@ -105,6 +111,9 @@ class EndlessWaves(Waves):
 
     def get_max_enemies(self, base):
         return min(ENDLESS_MAX_ENEMIES, base + self.strength.extra_enemies)
+
+    def get_heal(self, player):
+        return round(ENDLESS_WAVE_HEAL * player.kind.hp) + player.get_bonus("heal")
 
     def get_label(self):
         return str(self.number)
@@ -124,7 +133,9 @@ def get_endless_counts(number):
 
 def get_endless_strength(number):
     def grow(growth):
-        return 1 + growth[0] * (number - 1) + growth[1] * (number - 1) ** 2
+        first, a, b = growth
+        later = max(0, number - first)
+        return 1 + a * later + b * later ** 2
 
     boss = max(1, number // ENDLESS_BOSS_EVERY)
     pace, fastest = ENDLESS_FIRE_PACE

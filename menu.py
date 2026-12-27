@@ -17,12 +17,14 @@ from renderer import Renderer
 from tank import Tank
 from tank_cards import build_cards, draw_tip, get_tip
 from tanks import TANK_TYPES
+from upgrade_cards import build_upgrade_cards, draw_owned
 from ui import GOLD, PANEL_COLOR, TITLE_GOLD, TITLE_RED, TITLE_WHITE, blit_center, get_outlined_text, get_text, get_title, rounded_box
 from wall import create_walls
 from widgets import CENTER, DARK_BUTTON, GREEN_BUTTON, RED_BUTTON, Button, Slider
 
 UNLOCK_HINT = "Thắng chế độ thường một lần để mở khóa"
 ENDLESS_HINT = "Vô tận: cứ 5 đợt có một boss, địch mạnh dần, chỉ dừng khi bạn bị hạ"
+OWNED_Y = {"PAUSED": 180, "UPGRADE": 626, "GAME_OVER": 706} # Hàng nâng cấp đã chọn nằm ở đâu trên mỗi màn hình
 SELECT_HINT = "Phím ← → hoặc phím số: chọn tank   •   Phím ↑ ↓: chọn map   •   Rê chuột vào biểu tượng kỹ năng để xem giải thích"
 
 
@@ -31,6 +33,7 @@ class Menu:
         self.game = game
         self._pressed = None        # Nút đang được giữ chuột
         self._dragging = None       # Thanh đang được kéo
+        self._upgrades = (None, []) # (các nâng cấp đang chờ chọn, thẻ của chúng)
         self.overlay = None         # Bảng đang mở đè lên màn hình, xem overlays.py
         self._hovered = None        # Nút chuột đang chỉ vào, để chỉ kêu một lần
         big, small, half = (300, 58), (300, 48), (196, 48)
@@ -76,7 +79,15 @@ class Menu:
         return self.overlay.buttons if self.overlay else self.get_screen_buttons()
 
     def get_screen_buttons(self):
+        if self.game.game_state == "UPGRADE":
+            return self.get_upgrade_cards() if self.game.is_choosing() else []
         return [] if self.is_waiting() else self.buttons.get(self.game.game_state, [])
+
+    def get_upgrade_cards(self):
+        game = self.game
+        if self._upgrades[0] is not game.cards:
+            self._upgrades = (game.cards, build_upgrade_cards(game.cards, lambda kind: game.player.upgrades.get(kind.id, 0), game.choose_upgrade))
+        return self._upgrades[1]
 
     def get_sliders(self):
         return [] if self.overlay else self.sliders.get(self.game.game_state, [])
@@ -197,6 +208,11 @@ class Menu:
         elif state == "COUNTDOWN": # Phía dưới xe, nhường chỗ cho chữ báo đợt ở phía trên
             blit_center(screen, get_title(str(self.game.get_countdown()), 120, TITLE_GOLD), (CENTER, 530))
             blit_center(screen, get_outlined_text("ESC: tạm dừng", 16, WHITE), (CENTER, 612))
+        elif state == "UPGRADE":
+            if self.game.is_choosing():
+                screen.blit(shared_sprite("dim", build_dim), (0, 0))
+                blit_center(screen, get_title(f"ĐÃ QUA ĐỢT {self.game.waves.number - 1}", 46, TITLE_GOLD), (CENTER, 128))
+                blit_center(screen, get_text("Chọn một nâng cấp: bấm vào thẻ hoặc phím số", 17, (222, 230, 220), bold=False), (CENTER, 184))
         elif state in ("PAUSED", "GAME_OVER", "VICTORY"):
             screen.blit(shared_sprite("dim", build_dim), (0, 0))
             if state == "PAUSED":
@@ -222,6 +238,8 @@ class Menu:
         for slider in self.sliders.get(state, []):
             active = slider is self._dragging or (not self.overlay and slider.area.collidepoint(pygame.mouse.get_pos()))
             slider.draw(screen, active, self.game.storage.muted)
+        if state in OWNED_Y and not (state == "UPGRADE" and not self.game.is_choosing()):
+            draw_owned(screen, self.game.player.upgrades, OWNED_Y[state], (-1, -1) if self.overlay else pygame.mouse.get_pos())
         pointed = self.find_skill(pygame.mouse.get_pos())
         if pointed:
             draw_tip(screen, *pointed)

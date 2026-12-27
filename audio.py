@@ -185,7 +185,7 @@ class Audio:
     def choose_track(self, game):
         if game.game_state in MENU_STATES:
             return "music_menu"
-        if game.game_state in ("PLAYING", "PAUSED", "COUNTDOWN"):
+        if game.game_state in ("PLAYING", "PAUSED", "COUNTDOWN", "UPGRADE"):
             return "music_boss" if game.get_boss() or game.wreck else "music_battle"
         return None # Hết trận: nhường chỗ cho tiếng thắng hoặc thua
 
@@ -207,7 +207,7 @@ class Audio:
                     deck[0] = None
                     if self.sounds:
                         pygame.mixer.Channel(channel).stop()
-        goal = PAUSED_MUSIC_VOLUME if game.game_state in ("PAUSED", "COUNTDOWN") else 1.0
+        goal = PAUSED_MUSIC_VOLUME if game.game_state in ("PAUSED", "COUNTDOWN", "UPGRADE") else 1.0
         self.duck += max(-dt / 300, min(dt / 300, goal - self.duck))
         self._apply_music()
 
@@ -283,7 +283,7 @@ class Audio:
         special = [BULLET_SOUNDS[type(bullet)] for bullet in bullets if type(bullet) in BULLET_SOUNDS]
         for name in special:
             self.play(name)
-        normal = len(bullets) - len(special)
+        normal = len(bullets) - len(special) - sum(bullet.is_extra for bullet in bullets)
         if normal >= 3:
             self.play("shot_spread")
         elif normal:

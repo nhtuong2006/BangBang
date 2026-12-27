@@ -40,6 +40,7 @@ class Bullet:
         self.damage = self.DAMAGE if damage is None else damage
         self.speed = self.SPEED if speed is None else speed
         self.radius = BULLET_RADIUS
+        self.is_extra = False # Viên phụ từ nâng cấp "Thêm đạn"
         self.shooter = None # Loại địch đã bắn (EnemyTank.KIND), để thống kê sát thương
 
         self.dx = math.cos(angle_rad) * self.speed
@@ -49,6 +50,11 @@ class Bullet:
 
     def load_sprite(self):
         return load_bullet_sprite(self.IMAGE, self.IMAGE_LENGTH, self.RAMP)
+
+    def speed_up(self, factor):
+        self.speed *= factor
+        self.dx *= factor
+        self.dy *= factor
 
     def is_blocked(self, walls):
         """Đạn chạm tường hoặc bay ra ngoài map."""
@@ -78,6 +84,10 @@ class HomingBullet(Bullet):
         super().__init__(x, y, angle_rad)
         self.speed = HOMING_BULLET_SPEED # Chỉ áp dụng khi đã khóa mục tiêu
         self.turn_speed = HOMING_TURN_SPEED
+
+    def speed_up(self, factor):
+        super().speed_up(factor)
+        self.turn_speed *= factor # Bay nhanh hơn mà vẫn ôm cua gọn như cũ
 
     def move_homing(self, enemies):
         target = None

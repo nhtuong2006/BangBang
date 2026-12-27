@@ -333,15 +333,45 @@ ENDLESS_COUNT = (6, 2, 45)      # Số địch: (gốc, thêm mỗi đợt, nhi�
 ENDLESS_SHARES = {"kamikaze": (2, 0.25), "sniper": (3, 0.22)} # loại -> (có từ đợt mấy, chiếm bao nhiêu phần). Còn lại là tank thường
 ENDLESS_BOSS_EVERY = 5          # Cứ chừng này đợt có một boss
 ENDLESS_BOSS_ESCORT = 0.7       # Đợt có boss thì số địch khác chỉ còn chừng này
-ENDLESS_HP_GROWTH = (0.01, 0.003)   # (a, b): đợt n nhân 1 + a*(n-1) + b*(n-1)^2, đợt đầu tăng chậm rồi nhanh dần
-ENDLESS_DAMAGE_GROWTH = (0, 0.002)
+# (từ đợt s, a, b): đợt n nhân 1 + a*(n-s) + b*(n-s)^2, tăng chậm rồi nhanh dần. Máu giữ nguyên tới đợt 5: chỉ nhích lên
+# một chút là Xạ Thủ đã phải bắn thêm một viên cho mỗi địch
+ENDLESS_HP_GROWTH = (5, 0.055, 0.002)
+ENDLESS_DAMAGE_GROWTH = (1, 0, 0.002)
 ENDLESS_FIRE_PACE = (0.985, 0.6)    # Khoảng nghỉ giữa hai phát bắn: nhân thêm chừng này mỗi đợt, không dưới mức thứ hai
 ENDLESS_MORE_ENEMIES = 6        # Cứ chừng này đợt thì thêm một địch cùng lúc trên map
 ENDLESS_MAX_ENEMIES = 10
 ENDLESS_BOSS_HP_GROWTH = 1.5    # Máu boss sau so với boss trước
 ENDLESS_TWO_CALLS_FROM = 3      # Từ boss thứ mấy thì gọi Kamikaze hai lần
 ENDLESS_SECOND_CALL = 0.25      # Lần gọi thứ hai khi máu còn dưới chừng này
-ENDLESS_WAVE_HEAL = 50
+ENDLESS_WAVE_HEAL = 0.5         # Xong một đợt hồi chừng này thanh máu gốc của tank
+ENDLESS_SPAWN_DELAY = 2000      # Chọn nâng cấp và đếm 3-2-1 xong, chờ thêm bấy lâu mới ra địch
+
+# --- Nâng cấp sau mỗi đợt vô tận, chỉ có tác dụng trong ván đó ---
+# weight: bậc nào ra nhiều hơn; step: tác dụng mỗi lần chọn, các lần cộng thẳng vào nhau; limit: cộng dồn nhiều nhất mấy lần
+UPGRADE_CARDS = 3
+EXTRA_BULLET_SHARE = 0.3        # Viên đạn thêm gây chừng này sát thương
+EXTRA_BULLET_ANGLE = 7          # Lệch khỏi viên giữa chừng này độ
+UPGRADE_TIERS = {
+    "Thường": {"color": (178, 192, 184), "weight": 60},
+    "Hiếm": {"color": (92, 168, 255), "weight": 30},
+    "Huyền thoại": {"color": (255, 196, 64), "weight": 10},
+}
+UPGRADES = {
+    "max_hp": {"name": "Máu tối đa", "tier": "Thường", "icon": "cross", "step": 0.2, "limit": 5, "text": "Thanh máu dài thêm {step:.0%} và hồi luôn phần đó"},
+    "heal": {"name": "Hồi máu", "tier": "Thường", "icon": "repair", "step": 20, "limit": 4, "text": "Xong mỗi đợt hồi thêm {step} máu"},
+    "speed": {"name": "Tốc độ", "tier": "Thường", "icon": "dash", "step": 0.06, "limit": 4, "text": "Xe chạy nhanh hơn {step:.0%}"},
+    "bullet_speed": {"name": "Tốc độ đạn", "tier": "Thường", "icon": "pierce", "step": 0.15, "limit": 3, "text": "Mọi loại đạn bay nhanh hơn {step:.0%}"},
+    "max_mp": {"name": "Năng lượng", "tier": "Thường", "icon": "bolt", "step": 30, "limit": 3, "text": "Thêm {step} năng lượng tối đa"},
+    "regen": {"name": "Hồi năng lượng", "tier": "Thường", "icon": "recharge", "step": 0.25, "limit": 4, "text": "Năng lượng hồi nhanh hơn {step:.0%}"},
+    "damage": {"name": "Sát thương", "tier": "Hiếm", "icon": "blast", "step": 0.15, "limit": 5, "text": "Mọi đòn đau hơn {step:.0%}, kể cả kỹ năng"},
+    "fire_rate": {"name": "Tốc độ bắn", "tier": "Hiếm", "icon": "rapid", "step": 0.12, "limit": 5, "text": "Bắn đạn thường nhanh hơn {step:.0%}"},
+    "cooldown": {"name": "Hồi chiêu", "tier": "Hiếm", "icon": "clock", "step": 0.07, "limit": 4, "text": "Kỹ năng hồi chiêu nhanh hơn {step:.0%}"},
+    "toughness": {"name": "Giảm sát thương", "tier": "Hiếm", "icon": "armor", "step": 0.07, "limit": 4, "text": "Nhận ít hơn {step:.0%} sát thương"},
+    "steal": {"name": "Hút máu", "tier": "Huyền thoại", "icon": "drop", "step": 2, "limit": 2, "text": "Hồi {step} máu mỗi khi hạ một địch"},
+    "extra": {"name": "Thêm đạn", "tier": "Huyền thoại", "icon": "spread", "step": 1, "limit": 2, "text": f"Đạn thường và CHÙM có thêm một viên, gây {EXTRA_BULLET_SHARE:.0%} sát thương"},
+}
+UPGRADE_REPAIR = {"name": "Sửa gấp", "tier": "Thường", "icon": "cross", "step": 40, "limit": 0, "text": "Hồi ngay {step} máu"} # Khi không còn đủ nâng cấp
+MAX_COVER = 0.5                 # Khiên, giáp, ẩn thân: dù giảm hồi chiêu tới đâu cũng không phủ quá chừng này thời gian
 
 # reaction: từ lúc thấy đến lúc được bắn (ms); aim_error: độ lệch tối đa (độ);
 # shoot_cooldown: thời gian giữa hai phát bắn (ms); damage: hệ số nhân mọi sát thương của địch;

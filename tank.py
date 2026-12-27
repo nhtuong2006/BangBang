@@ -10,6 +10,10 @@ from command import DASH, HOMING, SHIELD, SPREAD
 from gadgets import Mine, Trap
 from tanks import TANK_TYPES
 from ui import MP_COLOR, get_hp_color
+from upgrades import UPGRADE_TYPES
+
+# Kỹ năng che chở kéo dài bao lâu, để giữ trần MAX_COVER
+COVER_TIMES = {"shield": SHIELD_DURATION, "armor": ARMOR_DURATION, "stealth": STEALTH_DURATION}
 
 class Tank(BaseTank):
     """Xe của người chơi: năng lượng và các kỹ năng. Chỉ số và bộ kỹ năng lấy từ TANKS trong settings.py.
@@ -33,6 +37,9 @@ class Tank(BaseTank):
 
         self.max_mp = PLAYER_MAX_MP
         self.mp = self.max_mp
+        self.mp_regen = PLAYER_MP_REGEN
+        self.upgrades = {}              # Nâng cấp đã chọn trong ván vô tận -> mấy lần, xem upgrades.py
+        self.extra_side = 1             # Viên đạn thêm nằm bên nào của viên giữa
 
         self.is_invincible = False
         self.invincible_duration = INVINCIBLE_DURATION
@@ -65,6 +72,47 @@ class Tank(BaseTank):
         self.repaired_at = 0
         self.charging_since = None
         self.last_skills = frozenset()
+
+    # ------------------------------------------------------------------
+    # Nâng cấp
+    # ------------------------------------------------------------------
+    def get_bonus(self, name):
+        """Tổng tác dụng của một nâng cấp, 0 nếu chưa chọn."""
+        return self.upgrades.get(name, 0) * UPGRADE_TYPES[name].step
+
+    def add_upgrade(self, name):
+        """Chọn thêm một lần. Chỉ số luôn tính lại từ số gốc của tank nên chọn trước hay sau đều như nhau."""
+        self.upgrades[name] = self.upgrades.get(name, 0) + 1
+        self.max_hp = round(self.kind.hp * (1 + self.get_bonus("max_hp")))
+        self.max_mp = PLAYER_MAX_MP + self.get_bonus("max_mp")
+        if name == "max_hp":
+            self.hp += round(self.kind.hp * UPGRADE_TYPES[name].step)
+        elif name == "max_mp":
+            self.mp += UPGRADE_TYPES[name].step
+        self.mp_regen = PLAYER_MP_REGEN * (1 + self.get_bonus("regen"))
+        base_speed = self.kind.speed * (1 + self.get_bonus("speed"))
+        self.speed *= base_speed / self.base_speed # Có thể đang lướt hoặc đang tích lực
+        self.base_speed = base_speed
+        self.normal_shoot_cooldown = self.kind.cooldown / (1 + self.get_bonus("fire_rate"))
+        for skill, info in self.skills.items():
+            shortest = COVER_TIMES.get(skill, 0) / MAX_COVER
+            setattr(self, f"{skill}_cooldown", max(info.cooldown * (1 - self.get_bonus("cooldown")), shortest))
+
+    def get_power(self):
+        """Hệ số nhân cho mọi sát thương gây ra."""
+        return 1 + self.get_bonus("damage")
+
+    def add_extra_bullets(self, bullets, first_angle):
+        """Thêm viên phụ hai bên, viên lẻ thì mỗi loạt đổi một bên. first_angle: độ lệch của viên phụ đầu tiên."""
+        for i in range(self.upgrades.get("extra", 0) if bullets else 0):
+            main, angle = bullets[0], math.radians(first_angle) * self.extra_side
+            extra = Bullet(main.x, main.y, math.atan2(main.dy, main.dx) + angle, main.damage * EXTRA_BULLET_SHARE, main.speed)
+            extra.is_extra = True
+            bullets.append(extra)
+            self.extra_side = -self.extra_side
+        if self.upgrades.get("extra", 0) % 2 == 0:
+            self.extra_side = 1
+        return bullets
 
     # ------------------------------------------------------------------
     # Hồi chiêu, năng lượng
@@ -112,7 +160,8 @@ class Tank(BaseTank):
         return min(1, (game_clock.get_ticks() - self.charging_since) / CHARGE_TIME)
 
     def get_damage_factor(self):
-        return ARMOR_DAMAGE_FACTOR if self.is_active("armor") else 1
+        factor = ARMOR_DAMAGE_FACTOR if self.is_active("armor") else 1
+        return factor * (1 - self.get_bonus("toughness"))
 
     def is_ramming(self):
         return self.forced_move is not None and "ram" in self.skills
@@ -141,7 +190,7 @@ class Tank(BaseTank):
             self.is_invincible = False
 
         if self.mp < self.max_mp:
-            self.mp += PLAYER_MP_REGEN
+            self.mp += self.mp_regen
 
         for name in self.charges:
             if self.charges[name] < self.skills[name].charges and current_time >= self.recharge_at[name]:
@@ -212,17 +261,22 @@ class Tank(BaseTank):
     def fire(self, command, walls):
         bullets = []
         if command.fire and self.charging_since is None:
-            bullets.append(self.shoot(walls))
+            shot = self.shoot(walls)
+            bullets.extend(self.add_extra_bullets([shot] if shot else [], EXTRA_BULLET_ANGLE))
         if HOMING in command.skills:
             bullets.append(self.shoot_homing(walls))
         if SPREAD in command.skills:
-            bullets.extend(self.shoot_spread(walls))
+            bullets.extend(self.add_extra_bullets(self.shoot_spread(walls), 2 * SPREAD_ANGLE_DEG))
         if "blast" in command.skills:
             bullets.append(self.shoot_skill("blast", BlastBullet, walls))
         if "pierce" in command.skills:
             bullets.append(self.shoot_skill("pierce", PierceBullet, walls))
         bullets.append(self.shoot_charge(command, walls))
-        return [bullet for bullet in bullets if bullet]
+        bullets = [bullet for bullet in bullets if bullet]
+        if self.upgrades.get("bullet_speed"):
+            for bullet in bullets:
+                bullet.speed_up(1 + self.get_bonus("bullet_speed"))
+        return bullets
 
     def reveal(self):
         """Vừa bắn: lộ vị trí trong bụi cỏ, và hết tàng hình."""

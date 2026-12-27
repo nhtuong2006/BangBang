@@ -32,9 +32,13 @@ from tanks import TANK_TYPES
 from menu import Menu
 from overlays import ENTER_KEYS
 from ui import GOLD, HP_COLOR
+from upgrades import REPAIR, deal_cards
 
 # Phím chọn độ khó ở menu, theo thứ tự trong DIFFICULTIES
 DIFFICULTY_KEYS = [(pygame.K_1, pygame.K_KP1), (pygame.K_2, pygame.K_KP2), (pygame.K_3, pygame.K_KP3)]
+
+# Phím chọn thẻ nâng cấp
+CARD_KEYS = [(pygame.K_1 + i, pygame.K_KP1 + i) for i in range(UPGRADE_CARDS)]
 
 # Phím chọn tank, theo thứ tự trong TANKS
 TANK_KEYS = [(pygame.K_1 + i, pygame.K_KP1 + i) for i in range(9)]
@@ -117,6 +121,8 @@ class Game:
         self.fx.clear()
         self.audio.clear()
         self.hud.clear()
+        self.cards = None           # Các nâng cấp đang chờ chọn, None khi không phải chọn gì
+        self.card_time = 0          # Thẻ đã hiện được bao lâu
         self.is_recorded = False    # Kết quả ván này đã được ghi vào kỷ lục chưa
         self.is_new_record = False
         self.has_unlocked = False   # Ván này vừa mở khóa chế độ vô tận
@@ -175,11 +181,32 @@ class Game:
         self.audio.click()
 
     def resume(self):
-        """Đếm ngược 3-2-1 rồi mới chơi tiếp, để kịp đặt tay lên phím."""
-        self.game_state = "COUNTDOWN"
+        """Đếm ngược 3-2-1 rồi mới chơi tiếp, để kịp đặt tay lên phím. Đang chọn nâng cấp dở thì quay lại chọn."""
+        self.game_state = "UPGRADE" if self.cards else "COUNTDOWN"
         self.countdown = RESUME_COUNTDOWN
         self.last_count = None
         self.audio.click()
+
+    def open_cards(self):
+        """Hết một đợt vô tận: trận đấu dừng lại cho tới khi chọn xong một nâng cấp."""
+        self.cards = deal_cards(self.player.upgrades, self.rng)
+        self.card_time = 0
+        self.game_state = "UPGRADE"
+
+    def is_choosing(self):
+        """Thẻ đã hiện và bấm được. Chờ một chút để người đang bắn dồn dập không chọn nhầm."""
+        return self.game_state == "UPGRADE" and self.card_time >= END_SCREEN_DELAY
+
+    def choose_upgrade(self, i):
+        if not self.is_choosing() or i >= len(self.cards):
+            return
+        card, self.cards = self.cards[i], None
+        player = self.player
+        if card is REPAIR:
+            player.hp = min(player.max_hp, player.hp + card.step)
+        else:
+            player.add_upgrade(card.id)
+        self.resume()
 
     def go_to_menu(self):
         self.record_result()
@@ -297,6 +324,15 @@ class Game:
                 self.audio.click()
                 self.end_tutorial()
 
+        # ĐANG CHỌN NÂNG CẤP (UPGRADE)
+        elif self.game_state == "UPGRADE":
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    self.pause()
+                for i, keys in enumerate(CARD_KEYS):
+                    if event.key in keys:
+                        self.choose_upgrade(i)
+
         # 3. XỬ LÝ SỰ KIỆN: KHI TẠM DỪNG (PAUSED)
         elif self.game_state == "PAUSED":
             if event.type == pygame.KEYDOWN:
@@ -379,9 +415,11 @@ class Game:
     def update(self, command, dt):
         """Cập nhật một khung hình kéo dài dt mili giây. command: lệnh của người chơi."""
         # Vụ nổ vẫn chạy nốt sau khi ván đấu kết thúc, chỉ dừng khi PAUSED
-        if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY"]:
+        if self.game_state in ["PLAYING", "GAME_OVER", "VICTORY", "UPGRADE"]:
             self.update_explosions(dt)
             self.fx.update(dt)
+        if self.game_state == "UPGRADE":
+            self.card_time += dt
         if self.game_state in ["GAME_OVER", "VICTORY"]:
             self.end_time += dt
         if self.game_state == "PLAYING":
@@ -438,6 +476,7 @@ class Game:
     def damage_enemy(self, enemy, amount, bullet=None):
         """Mọi sát thương của người chơi lên địch đều đi qua đây. bullet: viên đạn gây ra, để địch biết bị bắn từ đâu."""
         now = game_clock.get_ticks()
+        amount = math.floor(amount * self.player.get_power() + 0.5)
         enemy.hp -= amount
         if not enemy.is_concealed(): # Hiện số trên địch đang nấp thì lộ chỗ nấp
             self.fx.damage_number(enemy, str(amount), WHITE)
@@ -458,6 +497,8 @@ class Game:
             self.score += enemy.SCORE
             self.fx.popup(enemy.x, enemy.y, f"+{enemy.SCORE}", GOLD, 26)
             self.count_kill()
+            if self.player.hp > 0:
+                self.player.hp = min(self.player.max_hp, self.player.hp + self.player.get_bonus("steal"))
 
     def blast(self, x, y, radius, damage, bullet=None):
         """Nổ lan: mọi địch có mép thân nằm trong bán kính đều dính, mỗi địch một lần."""
@@ -736,11 +777,13 @@ class Game:
         self.next_spawn_time = self.waves.break_until
         self.enemy_bullets.clear()
         player = self.player
-        healed = min(self.waves.HEAL, player.max_hp - player.hp)
+        healed = min(self.waves.get_heal(player), player.max_hp - player.hp)
         player.hp += healed
         player.mp = player.max_mp
         if healed > 0:
-            self.fx.pickup(player.x, player.y, f"+{healed} máu", HP_COLOR, below=True)
+            self.fx.pickup(player.x, player.y, f"+{math.ceil(healed)} máu", HP_COLOR, below=True)
+        if self.waves.HAS_UPGRADES:
+            self.open_cards()
 
     def get_camera(self):
         """Góc trên bên trái của khung nhìn, được phép ra ngoài map một đoạn bằng lề camera.
@@ -754,7 +797,7 @@ class Game:
     def draw(self):
         if self.game_state not in MENU_STATES:
             self.renderer.draw(self)
-            if self.game_state in ["PLAYING", "PAUSED", "COUNTDOWN"]:
+            if self.game_state in ["PLAYING", "PAUSED", "COUNTDOWN", "UPGRADE"]:
                 self.hud.draw(self.screen, self)
         self.menu.draw(self.screen) # Menu chính, hoặc bảng tạm dừng / thắng thua đè lên trận đấu
 

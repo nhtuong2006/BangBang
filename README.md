@@ -57,7 +57,9 @@ Năm đợt địch:
 
 👹 Boss Trùm Thiết Giáp: xe to gấp đôi xe bạn, 900 máu, chậm nhưng không bao giờ rút lui và luôn tìm được chỗ bắn tới bạn. Hai đòn luân phiên là chùm 5 viên hình quạt và vòng 12 viên quanh thân; vùng đỏ trên đất hiện đúng đường đạn 0,8 giây trước khi bắn. Đứng cách boss từ 300px thì lách được qua khe giữa hai viên, gần hơn thì phải dùng khiên hoặc lướt. Dưới nửa máu boss bốc khói, ra đòn nhanh hơn 30% và gọi thêm 2 Kamikaze. Hạ được boss là thắng, nhưng chết cùng lúc với nó vẫn là thua.
 
-♾️ Chế độ Vô tận: mở khóa sau khi thắng chế độ thường một lần, ở map và độ khó nào cũng được. Địch đông và mạnh dần, tối đa 10 xe cùng lúc, cứ 5 đợt có một boss mạnh hơn boss trước. Từ boss thứ ba, nó gọi Kamikaze hai lần. Xong mỗi đợt hồi 50 máu. Không có màn chiến thắng, ván chỉ kết thúc khi bạn bị hạ.
+♾️ Chế độ Vô tận: mở khóa sau khi thắng chế độ thường một lần, ở map và độ khó nào cũng được. Địch đông và mạnh dần, tối đa 10 xe cùng lúc, cứ 5 đợt có một boss mạnh hơn boss trước. Từ boss thứ ba, nó gọi Kamikaze hai lần. Địch bắt đầu dày máu hơn từ đợt 6. Xong mỗi đợt hồi nửa thanh máu gốc của tank. Không có màn chiến thắng, ván chỉ kết thúc khi bạn bị hạ.
+
+🃏 Nâng cấp (chỉ ở chế độ Vô tận): xong mỗi đợt, trận đấu dừng lại và hiện 3 thẻ, bạn chọn một bằng chuột hoặc phím 1 - 3, không giới hạn thời gian. Có 12 loại chia ba bậc Thường, Hiếm, Huyền thoại, mỗi loại chỉ cộng dồn được vài lần. Dù giảm hồi chiêu tới đâu, khiên, giáp và ẩn thân cũng không phủ quá nửa thời gian. Chơi lại là hết sạch. Những gì đã chọn hiện ở màn tạm dừng và bảng kết quả, rê chuột vào để xem tác dụng.
 
 ⚖️ Độ khó Dễ / Vừa / Khó thay đổi sát thương của địch (x0.6 / x1 / x1.2), số địch cùng lúc (5 / 6 / 8), tốc độ phản xạ, độ chính xác và nhịp bắn.
 
@@ -99,6 +101,7 @@ Mở hướng dẫn (ở menu hoặc khi tạm dừng) |	H, rồi T để vào t
 Bỏ qua phần tập lái |	ENTER
 Các nút trong menu | Chuột trái hoặc phím ghi trên nút
 Vào chế độ Vô tận (ở menu, sau khi mở khóa) |	V
+Chọn nâng cấp (giữa hai đợt vô tận) |	1 / 2 / 3 hoặc bấm vào thẻ
 Chọn độ khó Dễ/Vừa/Khó (ở menu) |	1 / 2 / 3
 Chọn tank (ở màn chọn tank) |	1 - 4, phím ← → hoặc bấm vào thẻ, rồi ENTER để vào trận
 Chọn map (ở màn chọn tank) |	Phím ↑ ↓ hoặc bấm vào ảnh map
@@ -149,6 +152,8 @@ tank.py: Xe của người chơi và các kỹ năng.
 tanks.py: Đọc bảng TANKS trong settings.py. Thêm tank mới từ các kỹ năng có sẵn chỉ cần thêm một mục vào TANKS; kỹ năng hoàn toàn mới thì viết thêm trong tank.py.
 tank_cards.py: Các thẻ và ô giải thích kỹ năng ở màn chọn tank.
 map_cards.py: Các thẻ chọn map, ảnh thu nhỏ vẽ từ dữ liệu trong maps.py.
+upgrades.py: Các nâng cấp của chế độ vô tận và cách chia thẻ. Khai báo ở UPGRADES trong settings.py, tác dụng viết ở Tank.add_upgrade() trong tank.py.
+upgrade_cards.py: Thẻ nâng cấp và hàng biểu tượng những gì đã chọn.
 gadgets.py: Mìn và bẫy đặt trên đất.
 enemy.py: Các loại kẻ địch. Thêm loại mới bằng cách tạo lớp con rồi đưa vào ENEMY_TYPES trong main.py. Boss cũng ở đây.
 bullet.py: Quản lý các loại đạn và quỹ đạo bay.
@@ -184,6 +189,11 @@ python tools/simulate.py tanks 30 Vừa "Thành Phố Đổ Nát"
 So sánh các map với nhau, đủ bốn tank ở mỗi map (30 trận mỗi tank mất vài phút):
 Bash
 python tools/simulate.py maps 30 Vừa
+
+Chế độ vô tận: người chơi giả chọn nâng cấp ngẫu nhiên. Lệnh đầu báo đợt trung bình, thời gian mỗi ván, khung hình ở đợt 30; lệnh sau cho sẵn từng nâng cấp để tìm cái quá mạnh (vài phút mỗi lệnh):
+Bash
+python tools/simulate.py endless 13 Vừa
+python tools/simulate.py upgrades 6 Vừa
 
 Chụp một cảnh cố định có đủ các loại xe, đạn, vật phẩm để kiểm tra đồ họa và các màn hình menu (lưu ra anh_chup.png, anh_chup_2.png, anh_chup_menu.png, bốn góc map, lúc sắp hết máu, lúc đông đạn, các cảnh boss, và mỗi map một cảnh đông đạn, một cảnh boss, một ảnh toàn cảnh):
 Bash

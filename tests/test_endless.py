@@ -13,7 +13,7 @@ from maps import DEFAULT_MAP, MAPS
 from settings import *
 from storage import SCORE_WITHOUT_BOSS, Storage
 from test_menu import click
-from test_waves import clear_wave, go_to_wave, run
+from test_waves import clear_wave, run
 from waves import NORMAL_STRENGTH, EndlessWaves, Waves, get_endless_counts, get_endless_strength
 
 MANY = range(1, 101)
@@ -63,9 +63,10 @@ def test_enemies_only_get_stronger():
     levels = [get_endless_strength(n) for n in MANY]
     assert levels[0].hp == levels[0].damage == levels[0].pace == 1 and levels[0].extra_enemies == 0
     for before, after in zip(levels, levels[1:]):
-        assert after.hp > before.hp and after.damage > before.damage
+        assert after.hp >= before.hp and after.damage > before.damage
         assert ENDLESS_FIRE_PACE[1] <= after.pace <= before.pace
         assert after.extra_enemies >= before.extra_enemies and after.boss_hp >= before.boss_hp
+    assert [level.hp for level in levels[:5]] == [1] * 5 and levels[9].hp < levels[14].hp < levels[29].hp
     assert levels[-1].pace == ENDLESS_FIRE_PACE[1]
 
 
@@ -152,7 +153,8 @@ def test_bosses_call_for_help(endless):
 
 def test_no_wave_is_the_last_one(endless):
     for number in range(1, 13):
-        assert endless.waves.number == number and endless.game_state == "PLAYING"
+        assert endless.waves.number == number
+        endless.game_state = "PLAYING"
         clear_wave(endless)
 
 
@@ -166,14 +168,15 @@ def test_killing_the_boss_goes_on_to_the_next_wave(endless):
     endless.damage_enemy(endless.get_boss(), 10 ** 6)
     assert endless.wreck and endless.bosses_killed == 1
     run(endless, BOSS_DEATH_TIME + 60)
-    assert endless.game_state == "PLAYING" and endless.waves.number == 6 and not endless.wreck
-    assert endless.waves.is_break(game_clock.get_ticks()) and endless.player.hp == 100 + ENDLESS_WAVE_HEAL
-    run(endless, WAVE_BREAK + 100) # Đợt sau vẫn ra địch bình thường
+    assert endless.game_state == "UPGRADE" and endless.waves.number == 6 and not endless.wreck
+    assert endless.waves.is_break(game_clock.get_ticks()) and endless.player.hp == 100 + ENDLESS_WAVE_HEAL * endless.player.kind.hp
+    endless.game_state = "PLAYING"
+    run(endless, ENDLESS_SPAWN_DELAY + 100) # Đợt sau vẫn ra địch bình thường
     assert endless.enemies
 
 
 def test_only_dying_ends_the_match(endless):
-    go_to_wave(endless, 7)
+    endless.waves.start(7)
     endless.player.hp = 0
     endless.update(Keys(), 16)
     assert endless.game_state == "GAME_OVER"
